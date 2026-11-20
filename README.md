@@ -1,8 +1,6 @@
 <div align="center">
 
-# 🗣️ Sotaque
-
-### Seu tutor de idiomas no WhatsApp
+<img src="docs/assets/banner.svg" alt="Sotaque: seu tutor de idiomas no WhatsApp" width="720">
 
 Converse no idioma que você está aprendendo, receba correções na hora e transforme cada erro em revisão espaçada.
 Feito para brasileiros, do nível **A1 ao B2**: 🇫🇷 Francês · 🇪🇸 Espanhol · 🇮🇹 Italiano · 🇬🇧 Inglês · 🇨🇳 Chinês · 🇸🇦 Árabe.
