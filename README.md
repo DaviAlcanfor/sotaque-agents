@@ -177,7 +177,7 @@ uv run alembic upgrade head     # cria as tabelas
 uv run fastapi dev              # Swagger em http://127.0.0.1:8000/docs
 ```
 
-> **Windows:** o driver async do Postgres (psycopg) não funciona com o event loop padrão. Se a conexão falhar, rode pelo WSL ou Docker.
+> **Windows:** o driver async do Postgres (psycopg) não funciona com o event loop padrão do uvicorn. Use `uv run python run_local.py` no lugar de `fastapi dev`. Em Linux, Mac e no deploy, `fastapi run` funciona normalmente.
 
 ### Rodando o `whatsapp-gateway`
 
@@ -209,6 +209,8 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 ## ☁️ Deploy
+
+Guia completo, com o que já foi validado e o que só dá para validar com as suas contas, em [docs/deploy.md](docs/deploy.md). Resumo:
 
 1. Em cada serviço: `uv run fastapi run` (simula produção) e depois `uv run fastapi deploy`.
 2. Configure as variáveis de ambiente de cada app no FastAPI Cloud.
