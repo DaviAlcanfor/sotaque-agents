@@ -19,7 +19,8 @@ Auth: header `X-Internal-Key` em todas as rotas, menos `/health`.
 | `GET /v1/learners/{user_id}` | — | `LearnerProfileOut` |
 | `PATCH /v1/learners/{user_id}/preferences` | `PreferencesIn` | `LearnerProfileOut` |
 | `GET /v1/learners/{user_id}/progress` | — | `ProgressOut` |
-| `POST /internal/missions/dispatch` (cron) | — | `DispatchResult` |
+| `POST /internal/missions/dispatch` (cron diário) | — | `DispatchResult` |
+| `POST /internal/reminders/dispatch` (cron de hora em hora) | — | `DispatchResult` |
 
 Contrato whatsapp-gateway: `POST /webhooks/green-api` (token Bearer da Green API) e
 `POST /outbound` (`X-Internal-Key`, só para chats da allowlist).

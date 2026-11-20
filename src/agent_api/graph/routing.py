@@ -2,7 +2,7 @@ from typing import Literal
 
 from agent_api.graph.state import TutorState
 
-Route = Literal["onboarding", "review", "mission", "alphabet", "correct"]
+Route = Literal["onboarding", "review", "mission", "alphabet", "quiz", "exam", "cancel", "correct"]
 
 
 def route(state: TutorState) -> Route:
@@ -11,10 +11,13 @@ def route(state: TutorState) -> Route:
         return "onboarding"
     command = state.get("command", "none")
     # Comandos têm prioridade sobre um cartão pendente (e o descartam; ver nós).
-    if command == "mission":
-        return "mission"
-    if command == "alphabet":
-        return "alphabet"
-    if command == "review" or state.get("pending_card_id") is not None:
+    if command in ("mission", "alphabet", "quiz", "exam", "cancel", "review"):
+        return command
+    # Sem comando: a mensagem é a resposta do modo de prática pendente, se houver.
+    if state.get("pending_exam") is not None:
+        return "exam"
+    if state.get("pending_quiz") is not None:
+        return "quiz"
+    if state.get("pending_card_id") is not None:
         return "review"
     return "correct"

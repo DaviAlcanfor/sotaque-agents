@@ -10,7 +10,7 @@ from agent_api.alphabet.curriculum import (
 )
 from agent_api.domain.languages import LANGUAGES
 from agent_api.domain.models import ReviewCard
-from agent_api.graph.state import TutorContext, TutorState
+from agent_api.graph.state import CLEAR_PENDING, TutorContext, TutorState
 
 LATIN_REPLY = "{label} usa o alfabeto latino, o mesmo do português. Pode seguir com a conversa! 🎉"
 ALL_SEEN = "🎉 Você já viu todos os {total} símbolos! Use /revisar para fixar."
@@ -20,17 +20,17 @@ async def alphabet_node(state: TutorState, runtime: Runtime[TutorContext]) -> di
     """Lição determinística (sem LLM): apresenta o próximo lote e cria os cartões de prática."""
     learner = state["learner"]
     language = learner.language
-    # pending_card_id=None: o comando abandona uma revisão em andamento
+    # CLEAR_PENDING: o comando abandona qualquer prática em andamento
     if not has_alphabet_track(language):
         text = LATIN_REPLY.format(label=LANGUAGES[language].label)
-        return {"messages": [AIMessage(text)], "reply": text, "pending_card_id": None}
+        return {"messages": [AIMessage(text)], "reply": text, **CLEAR_PENDING}
 
     items = curriculum(language)
     start = learner.alphabet_learned
     batch = items[start : start + LESSON_BATCH]
     if not batch:
         text = ALL_SEEN.format(total=len(items))
-        return {"messages": [AIMessage(text)], "reply": text, "pending_card_id": None}
+        return {"messages": [AIMessage(text)], "reply": text, **CLEAR_PENDING}
 
     end = start + len(batch)
     lines = [f"📖 Símbolos {start + 1}–{end} de {len(items)}"]
@@ -63,6 +63,6 @@ async def alphabet_node(state: TutorState, runtime: Runtime[TutorContext]) -> di
         "learner": updated,
         "messages": [AIMessage(text)],
         "reply": text,
-        "pending_card_id": None,
+        **CLEAR_PENDING,
         "lesson_symbols": [item.symbol for item in batch],
     }

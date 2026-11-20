@@ -15,6 +15,8 @@ class UserRow(Base):
     user_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     active_language: Mapped[str | None] = mapped_column(String(2), default=None)
     voice_replies: Mapped[bool] = mapped_column(default=False)
+    reminder_hours: Mapped[str] = mapped_column(default="9,19")  # CSV; vazio = desligado
+    last_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 
 class LearnerRow(Base):
@@ -30,6 +32,7 @@ class LearnerRow(Base):
     streak_days: Mapped[int] = mapped_column(default=0)
     last_mission_date: Mapped[date | None] = mapped_column(default=None)
     alphabet_learned: Mapped[int] = mapped_column(default=0)
+    exam: Mapped[str | None] = mapped_column(String(8), default=None)
 
 
 class ReviewCardRow(Base):
@@ -43,6 +46,7 @@ class ReviewCardRow(Base):
     category: Mapped[str] = mapped_column(String(20))
     symbol: Mapped[str | None] = mapped_column(String(8), default=None)
     box: Mapped[int] = mapped_column(default=1)
+    lapses: Mapped[int] = mapped_column(default=0)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 

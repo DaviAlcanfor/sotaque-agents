@@ -3,7 +3,7 @@ from langgraph.runtime import Runtime
 
 from agent_api.domain.models import Mission
 from agent_api.domain.streak import local_today
-from agent_api.graph.state import TutorContext, TutorState
+from agent_api.graph.state import CLEAR_PENDING, TutorContext, TutorState
 from agent_api.llm.factory import build_chat_model
 from agent_api.prompts.mission import build_mission_prompt
 
@@ -23,4 +23,4 @@ async def mission_node(state: TutorState, runtime: Runtime[TutorContext]) -> dic
     await runtime.context.repository.add_mission(learner.user_id, learner.language, day, mission)
     text = format_mission(mission)
     # pending_card_id=None: pedir missão no meio de uma revisão abandona o cartão pendente
-    return {"messages": [AIMessage(text)], "reply": text, "pending_card_id": None}
+    return {"messages": [AIMessage(text)], "reply": text, **CLEAR_PENDING}

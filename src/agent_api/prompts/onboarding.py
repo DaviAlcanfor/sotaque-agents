@@ -3,7 +3,7 @@ from agent_api.domain.levels import Interest
 from agent_api.domain.models import LearnerProfile
 from agent_api.prompts.builder import PromptSpec
 
-ONBOARDING_PROMPT_VERSION = "onboarding-v3"
+ONBOARDING_PROMPT_VERSION = "onboarding-v4"
 
 
 def build_onboarding_prompt(learner: LearnerProfile) -> str:
@@ -27,12 +27,12 @@ def build_onboarding_prompt(learner: LearnerProfile) -> str:
         ),
         rules=[
             "Fale em português, de forma curta e amigável.",
-            f"Colete, nesta ordem: nome, nível (A1/A2 ou faça até 3 perguntas simples em {lang.name_pt} para estimar; quem nunca estudou é A1), interesses.",
+            f"Colete, nesta ordem: nome, nível (A1, A2, B1 ou B2; ou faça até 3 perguntas em {lang.name_pt}, cada uma um pouco mais difícil, para estimar; quem nunca estudou é A1), interesses.",
             "Se o nome já estiver coletado, não pergunte de novo.",
             "Faça UMA pergunta por mensagem.",
             "Mapeie interesses livres para a lista válida (ex.: 'Valorant' → games).",
             "Marque is_complete=true só quando nome, nível e pelo menos 1 interesse estiverem definidos.",
-            "Ao completar, explique em 2 linhas os comandos: /revisar, /missao, /progresso, /voz on|off, /idioma.",
+            "Ao completar, explique em 2 linhas os comandos: /revisar, /missao, /progresso, /voz on|off, /idioma, /quiz, /nivel, /lembretes, /prova, /criadores.",
             *extra_rules,
         ],
         output_format="Retorne o objeto estruturado OnboardingStep.",

@@ -13,10 +13,16 @@ from agent_api.domain.models import (
     LearnerProfile,
     Mission,
     ReviewCard,
+    UserPrefs,
 )
 
 
 class LearnerRepository(Protocol):
+    async def get_prefs(self, user_id: str) -> UserPrefs: ...
+    async def set_reminder_hours(self, user_id: str, hours: list[int]) -> None: ...
+    async def set_last_reminder(self, user_id: str, at: datetime) -> None: ...
+    async def count_due_cards(self, user_id: str, language: Language, now: datetime) -> int: ...
+    async def list_cards(self, user_id: str, language: Language) -> list[ReviewCard]: ...
     async def get_active_language(self, user_id: str) -> Language | None: ...
     async def set_active_language(self, user_id: str, language: Language) -> None: ...
     async def set_voice_replies(self, user_id: str, enabled: bool) -> None: ...
@@ -57,6 +63,7 @@ def _to_profile(row: LearnerRow, user: UserRow) -> LearnerProfile:
         streak_days=row.streak_days,
         last_mission_date=row.last_mission_date,
         alphabet_learned=row.alphabet_learned,
+        exam=row.exam,
     )
 
 
@@ -71,6 +78,7 @@ def _to_card(row: ReviewCardRow) -> ReviewCard:
         category=category,
         symbol=row.symbol,
         box=row.box,
+        lapses=row.lapses,
         due_at=_utc(row.due_at),
     )
 
@@ -87,6 +95,50 @@ async def _user(session: AsyncSession, user_id: str) -> UserRow:
 class SqlLearnerRepository:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
+
+    async def get_prefs(self, user_id: str) -> UserPrefs:
+        async with self._sessions() as session:
+            user = await session.get(UserRow, user_id)
+            if user is None:
+                return UserPrefs()
+            return UserPrefs(
+                active_language=Language(user.active_language) if user.active_language else None,
+                voice_replies=user.voice_replies,
+                reminder_hours=[int(h) for h in user.reminder_hours.split(",") if h],
+                last_reminder_at=_utc(user.last_reminder_at) if user.last_reminder_at else None,
+            )
+
+    async def set_reminder_hours(self, user_id: str, hours: list[int]) -> None:
+        async with self._sessions() as session:
+            (await _user(session, user_id)).reminder_hours = _csv([str(h) for h in hours])
+            await session.commit()
+
+    async def set_last_reminder(self, user_id: str, at: datetime) -> None:
+        async with self._sessions() as session:
+            (await _user(session, user_id)).last_reminder_at = at
+            await session.commit()
+
+    async def count_due_cards(self, user_id: str, language: Language, now: datetime) -> int:
+        async with self._sessions() as session:
+            count = await session.scalar(
+                select(func.count())
+                .select_from(ReviewCardRow)
+                .where(
+                    ReviewCardRow.user_id == user_id,
+                    ReviewCardRow.language == language.value,
+                    ReviewCardRow.due_at <= now,
+                )
+            )
+            return count or 0
+
+    async def list_cards(self, user_id: str, language: Language) -> list[ReviewCard]:
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(ReviewCardRow)
+                .where(ReviewCardRow.user_id == user_id, ReviewCardRow.language == language.value)
+                .order_by(ReviewCardRow.card_id)
+            )
+            return [_to_card(row) for row in rows]
 
     async def get_active_language(self, user_id: str) -> Language | None:
         async with self._sessions() as session:
@@ -134,6 +186,7 @@ class SqlLearnerRepository:
             row.streak_days = profile.streak_days
             row.last_mission_date = profile.last_mission_date
             row.alphabet_learned = profile.alphabet_learned
+            row.exam = profile.exam
             session.add(row)
             await session.commit()
 
@@ -162,6 +215,7 @@ class SqlLearnerRepository:
                     category=c.category,
                     symbol=c.symbol,
                     box=c.box,
+                    lapses=c.lapses,
                     due_at=c.due_at,
                 )
                 for c in cards
@@ -197,6 +251,7 @@ class SqlLearnerRepository:
             if row is None:
                 raise ValueError(f"cartão {card.card_id} não existe")
             row.box = card.box
+            row.lapses = card.lapses
             row.due_at = card.due_at
             await session.commit()
 

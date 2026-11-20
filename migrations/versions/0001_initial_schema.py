@@ -20,6 +20,8 @@ def upgrade() -> None:
         sa.Column("user_id", sa.String(length=32), nullable=False),
         sa.Column("active_language", sa.String(length=2), nullable=True),
         sa.Column("voice_replies", sa.Boolean(), nullable=False),
+        sa.Column("reminder_hours", sa.String(), nullable=False),
+        sa.Column("last_reminder_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("user_id"),
     )
     op.create_table(
@@ -33,6 +35,7 @@ def upgrade() -> None:
         sa.Column("streak_days", sa.Integer(), nullable=False),
         sa.Column("last_mission_date", sa.Date(), nullable=True),
         sa.Column("alphabet_learned", sa.Integer(), nullable=False),
+        sa.Column("exam", sa.String(length=8), nullable=True),
         sa.ForeignKeyConstraint(
             ["user_id"],
             ["users.user_id"],
@@ -67,6 +70,7 @@ def upgrade() -> None:
         sa.Column("category", sa.String(length=20), nullable=False),
         sa.Column("symbol", sa.String(length=8), nullable=True),
         sa.Column("box", sa.Integer(), nullable=False),
+        sa.Column("lapses", sa.Integer(), nullable=False),
         sa.Column("due_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(
             ["user_id"],

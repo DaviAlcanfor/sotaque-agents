@@ -14,6 +14,7 @@ dependencies = [
     "alembic>=1.13",
     "tzdata",
     "pillow>=13.0.0",
+    "genanki>=0.13.1",
 ]
 
 [dependency-groups]

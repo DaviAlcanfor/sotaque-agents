@@ -3,6 +3,7 @@ import os
 os.environ.setdefault("AI_GATEWAY_API_KEY", "test-key")
 os.environ.setdefault("DATABASE_URL", "postgresql://unused")
 os.environ.setdefault("INTERNAL_API_KEY", "internal-test")
+os.environ.setdefault("GATEWAY_URL", "https://gateway.test")
 
 from collections.abc import AsyncIterator  # noqa: E402
 from typing import Any  # noqa: E402
@@ -20,7 +21,8 @@ from agent_api.api import deps  # noqa: E402
 from agent_api.db.repository import SqlLearnerRepository  # noqa: E402
 from agent_api.db.tables import Base  # noqa: E402
 from agent_api.graph.builder import build_graph  # noqa: E402
-from agent_api.main import app  # noqa: E402
+from agent_api.main import app
+from agent_api.search.web import SearchAnswer  # noqa: E402
 
 HEADERS = {"X-Internal-Key": "internal-test"}
 
@@ -52,6 +54,25 @@ class FakeTts:
         return "T0dH"  # "OGG" em base64
 
 
+class FakeSearch:
+    """Busca falsa: devolve uma resposta fixa e registra o que foi perguntado."""
+
+    def __init__(self) -> None:
+        self.answer = SearchAnswer(
+            "1. Canal Exemplo (YouTube): fala claro.", ["https://youtube.com/@x"]
+        )
+        self.questions: list[str] = []
+
+    async def ask(self, system: str, question: str) -> SearchAnswer:
+        self.questions.append(question)
+        return self.answer
+
+
+@pytest.fixture
+def search() -> FakeSearch:
+    return FakeSearch()
+
+
 @pytest.fixture
 async def repo() -> AsyncIterator[SqlLearnerRepository]:
     from agent_api.db.engine import build_sessionmaker
@@ -70,21 +91,34 @@ def llm_script(monkeypatch: pytest.MonkeyPatch) -> dict[type[BaseModel], BaseMod
     """Dicionário mutável: cada teste registra a saída estruturada que o 'modelo' devolve."""
     script: dict[type[BaseModel], BaseModel] = {}
     fake = lambda _role: FakeLLM(script, "Nice! What did you do there?")  # noqa: E731
-    for module in ("onboarding", "correction", "conversation", "mission", "review"):
+    modules = (
+        "onboarding",
+        "correction",
+        "conversation",
+        "mission",
+        "review",
+        "exam",
+        "memory",
+    )
+    for module in modules:
         monkeypatch.setattr(f"agent_api.graph.nodes.{module}.build_chat_model", fake)
     return script
 
 
 @pytest.fixture
 async def client(
-    repo: SqlLearnerRepository, llm_script: dict[type[BaseModel], BaseModel]
+    repo: SqlLearnerRepository, llm_script: dict[type[BaseModel], BaseModel], search: FakeSearch
 ) -> AsyncIterator[httpx.AsyncClient]:
     api: FastAPI = app
     graph = build_graph(MemorySaver())
     api.dependency_overrides[deps.get_graph] = lambda: graph
     api.dependency_overrides[deps.get_repository] = lambda: repo
     api.dependency_overrides[deps.get_tts] = lambda: FakeTts()
+    api.dependency_overrides[deps.get_search] = lambda: search
+    outbound_http = httpx.AsyncClient()  # chamadas ao gateway são interceptadas com respx
+    api.dependency_overrides[deps.get_http] = lambda: outbound_http
     # ASGITransport não roda o lifespan (que exige Postgres) e compartilha o event loop do teste
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=api), base_url="http://t") as c:
         yield c
+    await outbound_http.aclose()
     api.dependency_overrides.clear()

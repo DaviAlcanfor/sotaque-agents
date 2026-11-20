@@ -1,0 +1,14 @@
+name: study-reminders
+on:
+  schedule:
+    - cron: "0 * * * *" # de hora em hora; o servidor decide quem está no horário
+  workflow_dispatch:
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/dispatch_reminders.sh
+        env:
+          AGENT_API_URL: ${{ secrets.AGENT_API_URL }}
+          INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}

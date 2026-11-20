@@ -7,8 +7,9 @@ from pydantic import BaseModel
 
 from agent_api.alphabet.curriculum import check_answer
 from agent_api.domain.models import ReviewCard
-from agent_api.domain.srs import schedule_next
-from agent_api.graph.state import TutorContext, TutorState
+from agent_api.domain.srs import needs_mnemonic, schedule_next
+from agent_api.graph.nodes.memory import leech_tip
+from agent_api.graph.state import CLEAR_PENDING, TutorContext, TutorState
 from agent_api.llm.factory import build_chat_model
 from agent_api.prompts.review import build_review_prompt
 
@@ -48,6 +49,7 @@ def _ask(text: str, card: ReviewCard | None) -> dict[str, object]:
     return {
         "messages": [AIMessage(text)],
         "reply": text,
+        **CLEAR_PENDING,
         "pending_card_id": card.card_id if card else None,
         "quiz_symbols": quiz,
     }
@@ -65,8 +67,11 @@ async def review_node(state: TutorState, runtime: Runtime[TutorContext]) -> dict
         answer = state["messages"][-1].text
         if card is not None:
             correct = await _is_correct(card, answer)
-            await repo.update_card(schedule_next(card, correct=correct, now=now))
+            updated = schedule_next(card, correct=correct, now=now)
+            await repo.update_card(updated)
             feedback = "✅ Correto!\n\n" if correct else f"❌ O certo era: {card.back}\n\n"
+            if not correct and needs_mnemonic(updated):
+                feedback += f"{await leech_tip(updated)}\n\n"
     elif pending_id is not None:
         card = await repo.get_card(pending_id)
         if card is not None:

@@ -5,7 +5,7 @@
 ### Seu tutor de idiomas no WhatsApp
 
 Converse no idioma que você está aprendendo, receba correções na hora e transforme cada erro em revisão espaçada.
-Feito para brasileiros no nível **A1–A2**: 🇫🇷 Francês · 🇪🇸 Espanhol · 🇮🇹 Italiano · 🇬🇧 Inglês · 🇨🇳 Chinês · 🇸🇦 Árabe.
+Feito para brasileiros, do nível **A1 ao B2**: 🇫🇷 Francês · 🇪🇸 Espanhol · 🇮🇹 Italiano · 🇬🇧 Inglês · 🇨🇳 Chinês · 🇸🇦 Árabe.
 Para chinês e árabe, uma **trilha de alfabeto com imagens** ensina os símbolos e a ordem dos traços.
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -76,11 +76,50 @@ Idiomas com escrita diferente do português ganham o comando `/alfabeto`, com li
 
 Cada símbolo visto vira um cartão de revisão: `/revisar` mostra a imagem (sem a resposta) e o aluno responde o nome ou som (árabe), ou o pinyin ou significado (chinês). A correção é determinística, sem LLM e sem custo, e aceita variações (`hǎo`, `hao3` e `HAO` valem o mesmo). Detalhes em [ADR 0005](docs/decisions/0005-alphabet-learning.md).
 
+### ⏰ Estudo constante
+
+Em vez de esperar você abrir um app, o Sotaque manda mensagem nos horários que você escolher (`/lembretes 9 13 20`, até 4 por dia, horário de Brasília). Se há cartões vencidos, a primeira pergunta já chega e a sua resposta é a resposta do cartão. Se não há, vem a próxima lição do alfabeto. Se não há nada a estudar, ele **não** manda nada.
+
+> Mensagem proativa em canal não oficial aumenta o risco de ban: o padrão é de 2 por dia e você controla (`/lembretes off`).
+
+### 🎬 Imersão: ache quem seguir
+
+```text
+Você  ▸ /criadores valorant, o equivalente do tck10 no Brasil
+
+Bot   ▸ 🎬 Para acompanhar em Francês
+        1. ... (YouTube): ...
+        🔗 Fontes: ...
+        ⚠️ Confira os canais nos links: a busca pode errar.
+```
+
+Usa o modelo `perplexity/sonar` pelo mesmo AI Gateway. Só aparece o que veio com **fonte**; sem fonte, o bot diz que não conseguiu confirmar.
+
+### 🎯 Provas
+
+`/prova delf` define a meta; `/simulado escrita|fala|leitura|vocabulario` gera uma tarefa no estilo da prova e devolve feedback por critérios (tarefa, coerência, vocabulário, gramática). É prática *no estilo* da prova, com nota **estimada**: não é nota oficial. Compreensão auditiva não está incluída.
+
+| Idioma | Prova |
+|---|---|
+| 🇬🇧 Inglês | TOEFL iBT, IELTS |
+| 🇫🇷 Francês | DELF |
+| 🇪🇸 Espanhol | DELE |
+| 🇮🇹 Italiano | CILS |
+| 🇨🇳 Chinês | HSK |
+| 🇸🇦 Árabe | (sem prova de referência ainda) |
+
 ## ✨ Funcionalidades
 
 | | Funcionalidade | O que faz |
 |---|---|---|
 | 🌍 | **Escolha de idioma** (`/idioma`) | Primeiro contato pergunta o idioma; depois você alterna sem perder o progresso de nenhum |
+| ⏰ | **Lembretes** (`/lembretes`) | O bot vem até você nos seus horários (padrão 09h e 19h) e já abre a sessão de revisão, como um Anki que puxa você |
+| ❓ | **Quiz** (`/quiz`) | 5 perguntas de múltipla escolha (A, B, C ou D) com placar |
+| 🧠 | **Macetes** | Cartão que você erra 3 vezes ganha um macete de palavra-chave ([por quê](docs/memorization.md)) |
+| 📈 | **Níveis A1 a B2** (`/nivel`) | Conversa, correção e missões ajustadas ao nível |
+| 🎯 | **Provas** (`/prova`, `/simulado`) | Treino no estilo de TOEFL, IELTS, DELF, DELE, CILS e HSK, com feedback por critérios |
+| 🎬 | **Criadores** (`/criadores`) | Acha YouTubers, streamers e podcasts no idioma, até "o equivalente do fulano no Brasil" |
+| 📦 | **Anki** (`/anki`) | Exporta seus cartões em `.apkg` para abrir no AnkiDroid |
 | 🔤 | **Alfabeto** (`/alfabeto`) | Lições com imagens para árabe e chinês; os símbolos viram cartões de revisão |
 | 👋 | **Onboarding** | Pergunta nome, nível e interesses em português, uma pergunta por vez (o nome é reaproveitado entre idiomas) |
 | ✏️ | **Conversa + correção** | Corrige até 3 erros por mensagem e responde no idioma, no seu nível |
@@ -174,7 +213,8 @@ uv run ruff check . && uv run ruff format --check .
 1. Em cada serviço: `uv run fastapi run` (simula produção) e depois `uv run fastapi deploy`.
 2. Configure as variáveis de ambiente de cada app no FastAPI Cloud.
 3. No console da Green API, aponte o webhook para `https://<gateway>/webhooks/green-api` e use o mesmo valor de `GREEN_WEBHOOK_TOKEN` no `webhookUrlToken`.
-4. No GitHub, crie os secrets `AGENT_API_URL` e `INTERNAL_API_KEY` para o cron da missão diária ([`daily-mission.yml`](.github/workflows/daily-mission.yml)).
+4. No GitHub, crie os secrets `AGENT_API_URL` e `INTERNAL_API_KEY` para os crons: missão diária ([`daily-mission.yml`](.github/workflows/daily-mission.yml)) e lembretes de estudo de hora em hora ([`study-reminders.yml`](.github/workflows/study-reminders.yml)).
+5. Defina `GATEWAY_URL` no agent-api (as mensagens proativas passam pelo gateway).
 
 ## 🔒 Segurança e limites
 
@@ -188,8 +228,11 @@ uv run ruff check . && uv run ruff format --check .
 
 - [x] Multi-idioma (francês, espanhol, italiano, inglês, chinês, árabe), conversa com correção, onboarding, revisão espaçada, missão diária, progresso e voz
 - [x] Trilha de alfabeto com imagens para chinês e árabe
+- [x] Lembretes de estudo, quiz, macetes, níveis A1–B2, provas, criadores e exportação para Anki
+- [ ] Importar baralhos do Anki (`.apkg`) e enquetes nativas do WhatsApp no quiz
 - [ ] Reconhecer escrita à mão (o aluno manda a foto do que desenhou)
 - [ ] Treino de tons do chinês e mais caracteres além dos 24 iniciais
+- [ ] Compreensão auditiva nas provas
 - [ ] Validação ponta a ponta com WhatsApp e Postgres reais
 - [ ] Ajuste fino dos prompts de chinês e árabe com feedback de uso real
 - [ ] RAG com frases do Tatoeba e definições do Wiktionary (pgvector)
@@ -206,7 +249,8 @@ uv run ruff check . && uv run ruff format --check .
 | [CODE_STYLE.md](CODE_STYLE.md) | Padrões de código e tipagem |
 | [docs/features.md](docs/features.md) | Especificação de cada funcionalidade |
 | [docs/prompts.md](docs/prompts.md) | Catálogo e versões dos prompts |
-| [docs/decisions/](docs/decisions/) | ADRs (Green API, dois serviços, modelos, multi-idioma) |
+| [docs/memorization.md](docs/memorization.md) | Técnicas de memorização usadas (e as que ficaram de fora) |
+| [docs/decisions/](docs/decisions/) | ADRs (Green API, dois serviços, modelos, multi-idioma, alfabeto, hábito/quiz/provas) |
 
 ## 📄 Licença
 

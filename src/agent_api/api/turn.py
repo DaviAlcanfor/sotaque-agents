@@ -9,6 +9,7 @@ from langchain_core.messages import HumanMessage
 
 from agent_api.alphabet.curriculum import find_item, lesson_caption
 from agent_api.alphabet.render import render_symbol
+from agent_api.api.commands import handle_local_command
 from agent_api.api.deps import TurnDeps
 from agent_api.api.language import handle_language
 from agent_api.config import get_settings
@@ -26,6 +27,9 @@ COMMANDS: Final[dict[str, Command]] = {
     "/revisar": "review",
     "/missao": "mission",
     "/alfabeto": "alphabet",
+    "/quiz": "quiz",
+    "/simulado": "exam",
+    "/sair": "cancel",
 }
 _TOKENS_PER_MTOK: Final = 1_000_000
 
@@ -74,17 +78,23 @@ async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
         if language_reply is not None:
             return language_reply
 
+        local_reply = await handle_local_command(user_id, text, deps)
+        if local_reply is not None:
+            return local_reply
+
         language = await deps.repository.get_active_language(user_id)
         assert language is not None  # handle_language garante um idioma ativo daqui em diante
         learner = await deps.repository.get_or_create(user_id, language)
         now = datetime.now(UTC)
-        command = COMMANDS.get(text.strip().lower(), "none")
+        head, _, command_arg = text.strip().partition(" ")
+        command = COMMANDS.get(head.lower(), "none")
         usage = UsageMetadataCallbackHandler()
         result = await deps.graph.ainvoke(
             {
                 "messages": [HumanMessage(text)],
                 "learner": learner,
                 "command": command,
+                "command_arg": command_arg.strip(),
                 "correction": None,  # evita reaproveitar a correção do checkpoint anterior
                 "lesson_symbols": [],
                 "quiz_symbols": [],

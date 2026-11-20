@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel, Interest
+from agent_api.domain.reminders import DEFAULT_REMINDER_HOURS
 
 MistakeCategory = Literal["grammar", "vocabulary", "spelling", "word_order", "pronunciation"]
 # "alphabet" = cartão da trilha /alfabeto; não conta como erro do aluno.
@@ -24,6 +25,7 @@ class LearnerProfile(BaseModel):
     streak_days: int = 0
     last_mission_date: date | None = None
     alphabet_learned: int = 0  # símbolos já apresentados na trilha /alfabeto
+    exam: str | None = None  # prova-alvo (código em domain/exams.py)
 
 
 class Mistake(BaseModel):
@@ -50,7 +52,17 @@ class ReviewCard(BaseModel):
     category: CardCategory = "grammar"
     symbol: str | None = None  # só cartões de alfabeto: o símbolo exibido
     box: int = 1
+    lapses: int = 0  # quantas vezes errou; 3 erros pedem um macete
     due_at: datetime
+
+
+class UserPrefs(BaseModel):
+    """Preferências do usuário, valem para todos os idiomas."""
+
+    active_language: Language | None = None
+    voice_replies: bool = False
+    reminder_hours: list[int] = Field(default_factory=lambda: list(DEFAULT_REMINDER_HOURS))
+    last_reminder_at: datetime | None = None
 
 
 class Mission(BaseModel):
