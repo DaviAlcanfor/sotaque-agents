@@ -13,6 +13,7 @@ dependencies = [
     "httpx>=0.27",
     "alembic>=1.13",
     "tzdata",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]

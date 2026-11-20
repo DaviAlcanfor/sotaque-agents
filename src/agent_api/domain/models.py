@@ -7,6 +7,8 @@ from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel, Interest
 
 MistakeCategory = Literal["grammar", "vocabulary", "spelling", "word_order", "pronunciation"]
+# "alphabet" = cartão da trilha /alfabeto; não conta como erro do aluno.
+CardCategory = MistakeCategory | Literal["alphabet"]
 
 
 class LearnerProfile(BaseModel):
@@ -21,6 +23,7 @@ class LearnerProfile(BaseModel):
     voice_replies: bool = False  # preferência do usuário (vale para todos os idiomas)
     streak_days: int = 0
     last_mission_date: date | None = None
+    alphabet_learned: int = 0  # símbolos já apresentados na trilha /alfabeto
 
 
 class Mistake(BaseModel):
@@ -44,7 +47,8 @@ class ReviewCard(BaseModel):
     language: Language
     front: str  # ex.: 'Corrija: "I go to school yesterday"'
     back: str  # ex.: "I went to school yesterday"
-    category: MistakeCategory = "grammar"
+    category: CardCategory = "grammar"
+    symbol: str | None = None  # só cartões de alfabeto: o símbolo exibido
     box: int = 1
     due_at: datetime
 

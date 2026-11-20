@@ -32,6 +32,7 @@ def upgrade() -> None:
         sa.Column("onboarded", sa.Boolean(), nullable=False),
         sa.Column("streak_days", sa.Integer(), nullable=False),
         sa.Column("last_mission_date", sa.Date(), nullable=True),
+        sa.Column("alphabet_learned", sa.Integer(), nullable=False),
         sa.ForeignKeyConstraint(
             ["user_id"],
             ["users.user_id"],
@@ -64,6 +65,7 @@ def upgrade() -> None:
         sa.Column("front", sa.String(), nullable=False),
         sa.Column("back", sa.String(), nullable=False),
         sa.Column("category", sa.String(length=20), nullable=False),
+        sa.Column("symbol", sa.String(length=8), nullable=True),
         sa.Column("box", sa.Integer(), nullable=False),
         sa.Column("due_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(

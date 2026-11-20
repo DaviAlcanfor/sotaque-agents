@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from agent_api.alphabet.curriculum import curriculum, has_alphabet_track
 from agent_api.api.deps import RepositoryDep, require_internal_key
 from agent_api.db.repository import LearnerRepository
 from agent_api.domain.languages import LANGUAGES, Language
@@ -56,7 +57,13 @@ async def get_progress(user_id: str, repository: RepositoryDep) -> ProgressOut:
     learner = await repository.get_or_create(user_id, language)
     counts = await repository.mistake_counts(user_id, language)
     top = max(counts, key=lambda category: counts[category]) if counts else None
+    alphabet_progress = (
+        f"{learner.alphabet_learned}/{len(curriculum(language))}"
+        if has_alphabet_track(language)
+        else None
+    )
     return ProgressOut(
+        alphabet_progress=alphabet_progress,
         language_label=LANGUAGES[language].label,
         level=learner.level,
         streak_days=learner.streak_days,

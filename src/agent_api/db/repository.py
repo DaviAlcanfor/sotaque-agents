@@ -9,9 +9,9 @@ from agent_api.db.tables import LearnerRow, MissionRow, ReviewCardRow, UserRow
 from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel, Interest
 from agent_api.domain.models import (
+    CardCategory,
     LearnerProfile,
     Mission,
-    MistakeCategory,
     ReviewCard,
 )
 
@@ -56,11 +56,12 @@ def _to_profile(row: LearnerRow, user: UserRow) -> LearnerProfile:
         voice_replies=user.voice_replies,
         streak_days=row.streak_days,
         last_mission_date=row.last_mission_date,
+        alphabet_learned=row.alphabet_learned,
     )
 
 
 def _to_card(row: ReviewCardRow) -> ReviewCard:
-    category: MistakeCategory = row.category  # type: ignore[assignment]  # só gravamos valores válidos
+    category: CardCategory = row.category  # type: ignore[assignment]  # só gravamos valores válidos
     return ReviewCard(
         card_id=row.card_id,
         user_id=row.user_id,
@@ -68,6 +69,7 @@ def _to_card(row: ReviewCardRow) -> ReviewCard:
         front=row.front,
         back=row.back,
         category=category,
+        symbol=row.symbol,
         box=row.box,
         due_at=_utc(row.due_at),
     )
@@ -131,6 +133,7 @@ class SqlLearnerRepository:
             row.onboarded = profile.onboarded
             row.streak_days = profile.streak_days
             row.last_mission_date = profile.last_mission_date
+            row.alphabet_learned = profile.alphabet_learned
             session.add(row)
             await session.commit()
 
@@ -157,6 +160,7 @@ class SqlLearnerRepository:
                     front=c.front,
                     back=c.back,
                     category=c.category,
+                    symbol=c.symbol,
                     box=c.box,
                     due_at=c.due_at,
                 )
@@ -200,7 +204,11 @@ class SqlLearnerRepository:
         async with self._sessions() as session:
             result = await session.execute(
                 select(ReviewCardRow.category, func.count())
-                .where(ReviewCardRow.user_id == user_id, ReviewCardRow.language == language.value)
+                .where(
+                    ReviewCardRow.user_id == user_id,
+                    ReviewCardRow.language == language.value,
+                    ReviewCardRow.category != "alphabet",  # letras vistas não são erros
+                )
                 .group_by(ReviewCardRow.category)
             )
             return {category: count for category, count in result.all()}

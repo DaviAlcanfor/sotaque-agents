@@ -12,11 +12,17 @@ class CorrectionOut(BaseModel):
     explanation_pt: str
 
 
+class ReplyImage(BaseModel):
+    png_b64: str
+    caption: str = ""
+
+
 class AgentReply(BaseModel):
     text: str
     corrections: list[CorrectionOut] = Field(default_factory=list)
     transcript: str | None = None  # preenchido quando a entrada foi áudio
     audio_ogg_b64: str | None = None  # nota de voz OGG/Opus, se o aluno ativou /voz
+    images: list[ReplyImage] = Field(default_factory=list)  # lições de alfabeto e cartões
 
 
 class OutboundMessage(BaseModel):

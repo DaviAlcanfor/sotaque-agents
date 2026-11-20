@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
+from agent_api.alphabet.curriculum import check_answer
 from agent_api.domain.models import ReviewCard
 from agent_api.domain.srs import schedule_next
 from agent_api.graph.state import TutorContext, TutorState
@@ -24,7 +25,10 @@ def _normalize(text: str) -> str:
 
 
 async def _is_correct(card: ReviewCard, answer: str) -> bool:
-    """Comparação normalizada primeiro; o LLM só entra quando as strings divergem."""
+    """Alfabeto: correção determinística. Erros de escrita: comparação normalizada e, se
+    divergir, o LLM julga."""
+    if card.symbol is not None:
+        return check_answer(card.language, card.symbol, answer)
     if _normalize(answer) == _normalize(card.back):
         return True
     llm = build_chat_model("structured").with_structured_output(Verdict)
@@ -38,8 +42,15 @@ async def _is_correct(card: ReviewCard, answer: str) -> bool:
     return verdict.correct
 
 
-def _done(text: str, pending: int | None) -> dict[str, object]:
-    return {"messages": [AIMessage(text)], "reply": text, "pending_card_id": pending}
+def _ask(text: str, card: ReviewCard | None) -> dict[str, object]:
+    """Pergunta (ou fim da revisão). Cartão de alfabeto leva a imagem do símbolo, sem legenda."""
+    quiz = [card.symbol] if card is not None and card.symbol else []
+    return {
+        "messages": [AIMessage(text)],
+        "reply": text,
+        "pending_card_id": card.card_id if card else None,
+        "quiz_symbols": quiz,
+    }
 
 
 async def review_node(state: TutorState, runtime: Runtime[TutorContext]) -> dict[str, object]:
@@ -56,15 +67,13 @@ async def review_node(state: TutorState, runtime: Runtime[TutorContext]) -> dict
             correct = await _is_correct(card, answer)
             await repo.update_card(schedule_next(card, correct=correct, now=now))
             feedback = "✅ Correto!\n\n" if correct else f"❌ O certo era: {card.back}\n\n"
-        pending_id = None
     elif pending_id is not None:
         card = await repo.get_card(pending_id)
         if card is not None:
-            return _done(card.front, pending_id)
-        pending_id = None
+            return _ask(card.front, card)
 
     learner = state["learner"]
     nxt = await repo.next_due_card(learner.user_id, learner.language, now)
     if nxt is None:
-        return _done(feedback + NOTHING_TO_REVIEW, None)
-    return _done(feedback + nxt.front, nxt.card_id)
+        return _ask(feedback + NOTHING_TO_REVIEW, None)
+    return _ask(feedback + nxt.front, nxt)

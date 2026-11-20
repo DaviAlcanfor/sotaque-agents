@@ -30,7 +30,9 @@ O gateway mantém uma cópia dos modelos de resposta em `agent_client.py`. Mudou
 `START → route() → onboarding | correct → converse | review | mission → END`
 Estado persistido por `thread_id = "{user_id}:{idioma}"` (AsyncPostgresSaver). O roteamento é determinístico.
 
-Comandos: `/idioma` é resolvido no agent-api antes do grafo (sem LLM); `/revisar` e `/missao` entram no grafo. `/voz on|off` e `/progresso` são resolvidos
+Comandos: `/idioma` é resolvido no agent-api antes do grafo (sem LLM); `/revisar`, `/missao` e `/alfabeto` entram no grafo (e têm prioridade sobre um cartão de revisão pendente, que descartam).
+`AgentReply.images` (PNG base64 + legenda) carrega as lições de alfabeto e as perguntas de cartões de alfabeto;
+o grafo guarda só os símbolos (`lesson_symbols`/`quiz_symbols`) e `run_turn` monta as imagens, para o checkpoint não gravar PNGs. `/voz on|off` e `/progresso` são resolvidos
 no gateway chamando as rotas de `learners` (não precisam de LLM).
 
 ## 5. Dados

@@ -6,8 +6,17 @@ from typing import Final
 class Language(StrEnum):
     EN = "en"
     FR = "fr"
+    ES = "es"
+    IT = "it"
     ZH = "zh"
     AR = "ar"
+
+
+class AlphabetKind(StrEnum):
+    """DIFFERENT = escrita que o aluno precisa aprender do zero (ganha a trilha /alfabeto)."""
+
+    LATIN = "latin"
+    DIFFERENT = "different_alphabet"
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +32,7 @@ class LanguageSpec:
     style_rule: str  # regra de escrita específica (escrita, romanização)
     dialogue_example: str  # exemplo do tutor (few-shot)
     correction_example: str  # exemplo do corretor (few-shot)
+    alphabet: AlphabetKind = AlphabetKind.LATIN
 
     @property
     def label(self) -> str:
@@ -66,6 +76,49 @@ LANGUAGES: Final[dict[Language, LanguageSpec]] = {
             "'je suis allé'.\"}]"
         ),
     ),
+    Language.ES: LanguageSpec(
+        code=Language.ES,
+        name_en="Spanish",
+        name_pt="Espanhol",
+        flag="🇪🇸",
+        tutor_name="Lucía",
+        stt_code="es",
+        style_rule=(
+            "Use neutral Latin American Spanish with correct accents and ¿? ¡! marks. "
+            "When relevant, point out 'falsos amigos' and 'portunhol' traps (e.g. 'embarazada')."
+        ),
+        dialogue_example=(
+            "Learner: Me gusta jugar videojuegos.\nLucía: ¡Qué bueno! ¿A qué juego juegas más?"
+        ),
+        correction_example=(
+            'Input: "Ayer yo voy a la escuela"\n'
+            'Output: has_mistakes=true, mistakes=[{original: "voy", corrected: "fui", '
+            'category: "grammar", explanation_pt: "Para o passado, use o pretérito: '
+            "'fui'.\"}]"
+        ),
+    ),
+    Language.IT: LanguageSpec(
+        code=Language.IT,
+        name_en="Italian",
+        name_pt="Italiano",
+        flag="🇮🇹",
+        tutor_name="Giulia",
+        stt_code="it",
+        style_rule=(
+            "Use standard Italian with correct accents and double consonants. Prefer informal "
+            "'tu'. When relevant, point out 'falsos amigos' with Portuguese."
+        ),
+        dialogue_example=(
+            "Learner: Mi piace giocare ai videogiochi.\n"
+            "Giulia: Che bello! A quale gioco giochi di più?"
+        ),
+        correction_example=(
+            'Input: "Ieri io vado a scuola"\n'
+            'Output: has_mistakes=true, mistakes=[{original: "vado", corrected: "sono andato", '
+            'category: "grammar", explanation_pt: "Para o passado, use o passato prossimo: '
+            "'sono andato'.\"}]"
+        ),
+    ),
     Language.ZH: LanguageSpec(
         code=Language.ZH,
         name_en="Mandarin Chinese",
@@ -81,6 +134,7 @@ LANGUAGES: Final[dict[Language, LanguageSpec]] = {
             "Learner: 我喜欢玩游戏。\n"
             "Lin: 太好了！(Tài hǎo le!) 你最喜欢什么游戏？(Nǐ zuì xǐhuan shénme yóuxì?)"
         ),
+        alphabet=AlphabetKind.DIFFERENT,
         correction_example=(
             'Input: "我有三书"\n'
             'Output: has_mistakes=true, mistakes=[{original: "三书", corrected: "三本书", '
@@ -103,6 +157,7 @@ LANGUAGES: Final[dict[Language, LanguageSpec]] = {
             "Learner: أنا أحب الألعاب.\n"
             "Layla: رائع! (Rāʾiʿ!) ما هي لعبتك المفضلة؟ (Mā hiya luʿbatuka al-mufaḍḍala?)"
         ),
+        alphabet=AlphabetKind.DIFFERENT,
         correction_example=(
             'Input: "أنا ذهبت إلى المدرسة غدا"\n'
             'Output: has_mistakes=true, mistakes=[{original: "غدا", corrected: "أمس", '
@@ -115,6 +170,8 @@ LANGUAGES: Final[dict[Language, LanguageSpec]] = {
 _ALIASES: Final[dict[Language, tuple[str, ...]]] = {
     Language.EN: ("en", "english", "ingles", "inglês", "ingles", "inglés"),
     Language.FR: ("fr", "french", "frances", "francês", "français", "francais"),
+    Language.ES: ("es", "spanish", "espanhol", "espanol", "español", "castelhano"),
+    Language.IT: ("it", "italian", "italiano", "italien"),
     Language.ZH: ("zh", "chinese", "chines", "chinês", "mandarim", "mandarin", "中文"),
     Language.AR: ("ar", "arabic", "arabe", "árabe", "العربية"),
 }

@@ -25,3 +25,4 @@ class ProgressOut(BaseModel):
     streak_days: int
     mistakes_by_category: dict[str, int]
     next_goal: str
+    alphabet_progress: str | None = None  # ex.: "6/28"; só idiomas com trilha de alfabeto

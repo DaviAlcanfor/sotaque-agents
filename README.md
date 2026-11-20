@@ -5,7 +5,8 @@
 ### Seu tutor de idiomas no WhatsApp
 
 Converse no idioma que você está aprendendo, receba correções na hora e transforme cada erro em revisão espaçada.
-Feito para brasileiros no nível **A1–A2**: 🇫🇷 Francês · 🇨🇳 Chinês · 🇸🇦 Árabe · 🇬🇧 Inglês.
+Feito para brasileiros no nível **A1–A2**: 🇫🇷 Francês · 🇪🇸 Espanhol · 🇮🇹 Italiano · 🇬🇧 Inglês · 🇨🇳 Chinês · 🇸🇦 Árabe.
+Para chinês e árabe, uma **trilha de alfabeto com imagens** ensina os símbolos e a ordem dos traços.
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -53,20 +54,34 @@ Você também pode mandar uma **nota de voz**: o Sotaque transcreve, mostra o qu
 
 Cada idioma tem seu próprio parceiro, perfil, histórico de conversa, cartões de revisão e streak. Troque quando quiser com `/idioma`.
 
-| Idioma | Parceiro(a) | Escrita e apoio ao iniciante |
-|---|---|---|
-| 🇫🇷 Francês | Camille | Francês padrão com acentos corretos |
-| 🇨🇳 Chinês (mandarim) | Lin | Caracteres simplificados, vocabulário HSK 1–2 e **pinyin** com tons em toda frase |
-| 🇸🇦 Árabe (padrão moderno) | Layla | Escrita árabe (Fusha) com **transliteração** em toda frase |
-| 🇬🇧 Inglês | Sam | Inglês cotidiano |
+| Idioma | Parceiro(a) | Alfabeto | Escrita e apoio ao iniciante |
+|---|---|---|---|
+| 🇫🇷 Francês | Camille | Latino | Francês padrão com acentos corretos |
+| 🇪🇸 Espanhol | Lucía | Latino | Espanhol latino-americano; alerta para falsos amigos e portunhol |
+| 🇮🇹 Italiano | Giulia | Latino | Italiano padrão; alerta para falsos amigos |
+| 🇬🇧 Inglês | Sam | Latino | Inglês cotidiano |
+| 🇨🇳 Chinês (mandarim) | Lin | **Different alphabet** | Caracteres simplificados, HSK 1–2 e **pinyin** com tons em toda frase |
+| 🇸🇦 Árabe (padrão moderno) | Layla | **Different alphabet** | Escrita árabe (Fusha) com **transliteração** em toda frase |
 
 Adicionar um idioma novo é uma entrada em [`domain/languages.py`](services/agent-api/src/agent_api/domain/languages.py): nome, parceiro, código do STT e regras de escrita.
+
+### 🔤 Trilha de alfabeto (chinês e árabe)
+
+Idiomas com escrita diferente do português ganham o comando `/alfabeto`, com lições de 3 símbolos por vez, **em imagem**:
+
+| | O que a imagem mostra |
+|---|---|
+| 🇸🇦 **Árabe** | A letra nas **4 formas** (isolada, inicial, medial, final), com nome, som, dica em português e uma palavra de exemplo |
+| 🇨🇳 **Chinês** | A **ordem dos traços** quadro a quadro, com o traço novo em vermelho e numerado, mais o pinyin com tom e o significado |
+
+Cada símbolo visto vira um cartão de revisão: `/revisar` mostra a imagem (sem a resposta) e o aluno responde o nome ou som (árabe), ou o pinyin ou significado (chinês). A correção é determinística, sem LLM e sem custo, e aceita variações (`hǎo`, `hao3` e `HAO` valem o mesmo). Detalhes em [ADR 0005](docs/decisions/0005-alphabet-learning.md).
 
 ## ✨ Funcionalidades
 
 | | Funcionalidade | O que faz |
 |---|---|---|
 | 🌍 | **Escolha de idioma** (`/idioma`) | Primeiro contato pergunta o idioma; depois você alterna sem perder o progresso de nenhum |
+| 🔤 | **Alfabeto** (`/alfabeto`) | Lições com imagens para árabe e chinês; os símbolos viram cartões de revisão |
 | 👋 | **Onboarding** | Pergunta nome, nível e interesses em português, uma pergunta por vez (o nome é reaproveitado entre idiomas) |
 | ✏️ | **Conversa + correção** | Corrige até 3 erros por mensagem e responde no idioma, no seu nível |
 | 🔁 | **Revisão espaçada** (`/revisar`) | Cada erro vira um cartão no sistema Leitner (5 caixas), sem LLM para agendar |
@@ -171,7 +186,10 @@ uv run ruff check . && uv run ruff format --check .
 
 ## 🗺️ Roadmap
 
-- [x] Multi-idioma (francês, chinês, árabe, inglês), conversa com correção, onboarding, revisão espaçada, missão diária, progresso e voz
+- [x] Multi-idioma (francês, espanhol, italiano, inglês, chinês, árabe), conversa com correção, onboarding, revisão espaçada, missão diária, progresso e voz
+- [x] Trilha de alfabeto com imagens para chinês e árabe
+- [ ] Reconhecer escrita à mão (o aluno manda a foto do que desenhou)
+- [ ] Treino de tons do chinês e mais caracteres além dos 24 iniciais
 - [ ] Validação ponta a ponta com WhatsApp e Postgres reais
 - [ ] Ajuste fino dos prompts de chinês e árabe com feedback de uso real
 - [ ] RAG com frases do Tatoeba e definições do Wiktionary (pgvector)

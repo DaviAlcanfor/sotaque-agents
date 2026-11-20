@@ -1,14 +1,22 @@
-from agent_api.domain.languages import LANGUAGES
+from agent_api.domain.languages import LANGUAGES, AlphabetKind
 from agent_api.domain.levels import Interest
 from agent_api.domain.models import LearnerProfile
 from agent_api.prompts.builder import PromptSpec
 
-ONBOARDING_PROMPT_VERSION = "onboarding-v2"
+ONBOARDING_PROMPT_VERSION = "onboarding-v3"
 
 
 def build_onboarding_prompt(learner: LearnerProfile) -> str:
     lang = LANGUAGES[learner.language]
     interests = ", ".join(i.value for i in Interest)
+    extra_rules = (
+        [
+            f"{lang.name_pt} tem escrita diferente do português: ao completar, diga também que "
+            "/alfabeto ensina os símbolos com imagens, e que vale começar por ele."
+        ]
+        if lang.alphabet is AlphabetKind.DIFFERENT
+        else []
+    )
     return PromptSpec(
         role=f"Você é o assistente de boas-vindas de um tutor de {lang.name_pt} no WhatsApp.",
         context=(
@@ -25,6 +33,7 @@ def build_onboarding_prompt(learner: LearnerProfile) -> str:
             "Mapeie interesses livres para a lista válida (ex.: 'Valorant' → games).",
             "Marque is_complete=true só quando nome, nível e pelo menos 1 interesse estiverem definidos.",
             "Ao completar, explique em 2 linhas os comandos: /revisar, /missao, /progresso, /voz on|off, /idioma.",
+            *extra_rules,
         ],
         output_format="Retorne o objeto estruturado OnboardingStep.",
     ).render()

@@ -29,6 +29,7 @@ class LearnerRow(Base):
     onboarded: Mapped[bool] = mapped_column(default=False)
     streak_days: Mapped[int] = mapped_column(default=0)
     last_mission_date: Mapped[date | None] = mapped_column(default=None)
+    alphabet_learned: Mapped[int] = mapped_column(default=0)
 
 
 class ReviewCardRow(Base):
@@ -40,6 +41,7 @@ class ReviewCardRow(Base):
     front: Mapped[str]
     back: Mapped[str]
     category: Mapped[str] = mapped_column(String(20))
+    symbol: Mapped[str | None] = mapped_column(String(8), default=None)
     box: Mapped[int] = mapped_column(default=1)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 

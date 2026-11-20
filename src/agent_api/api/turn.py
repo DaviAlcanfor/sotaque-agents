@@ -7,6 +7,8 @@ from typing import Final
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.messages import HumanMessage
 
+from agent_api.alphabet.curriculum import find_item, lesson_caption
+from agent_api.alphabet.render import render_symbol
 from agent_api.api.deps import TurnDeps
 from agent_api.api.language import handle_language
 from agent_api.config import get_settings
@@ -16,11 +18,15 @@ from agent_api.domain.streak import local_today, next_streak
 from agent_api.graph.state import Command, TutorContext
 from agent_api.prompts.correction import CORRECTION_PROMPT_VERSION
 from agent_api.prompts.tutor import TUTOR_PROMPT_VERSION
-from agent_api.schemas.conversation import AgentReply, CorrectionOut
+from agent_api.schemas.conversation import AgentReply, CorrectionOut, ReplyImage
 
 logger = logging.getLogger("agent_api.turn")
 
-COMMANDS: Final[dict[str, Command]] = {"/revisar": "review", "/missao": "mission"}
+COMMANDS: Final[dict[str, Command]] = {
+    "/revisar": "review",
+    "/missao": "mission",
+    "/alfabeto": "alphabet",
+}
 _TOKENS_PER_MTOK: Final = 1_000_000
 
 # ponytail: um Lock por usuário em memória; vale para 1 instância. Com várias, mover para Postgres.
@@ -46,6 +52,17 @@ def _log_usage(usage: UsageMetadataCallbackHandler, language: Language) -> None:
     )
 
 
+def _images(language: Language, lesson: list[str], quiz: list[str]) -> list[ReplyImage]:
+    """Lição leva legenda (com a resposta); pergunta de revisão vai sem legenda."""
+    images: list[ReplyImage] = []
+    for symbol in lesson:
+        item = find_item(language, symbol)
+        caption = lesson_caption(language, item) if item else ""
+        images.append(ReplyImage(png_b64=render_symbol(language, symbol), caption=caption))
+    images.extend(ReplyImage(png_b64=render_symbol(language, s)) for s in quiz)
+    return images
+
+
 def thread_id(user_id: str, language: Language) -> str:
     """Uma conversa (memória) por idioma: trocar de idioma não mistura o histórico."""
     return f"{user_id}:{language.value}"
@@ -69,6 +86,8 @@ async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
                 "learner": learner,
                 "command": command,
                 "correction": None,  # evita reaproveitar a correção do checkpoint anterior
+                "lesson_symbols": [],
+                "quiz_symbols": [],
             },
             config={
                 "configurable": {"thread_id": thread_id(user_id, language)},
@@ -97,6 +116,9 @@ async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
                 for m in (correction.mistakes if correction else [])
             ],
             audio_ogg_b64=audio,
+            images=_images(
+                language, result.get("lesson_symbols", []), result.get("quiz_symbols", [])
+            ),
         )
 
 

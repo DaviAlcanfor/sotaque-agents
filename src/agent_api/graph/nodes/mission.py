@@ -22,4 +22,5 @@ async def mission_node(state: TutorState, runtime: Runtime[TutorContext]) -> dic
     learner = state["learner"]
     await runtime.context.repository.add_mission(learner.user_id, learner.language, day, mission)
     text = format_mission(mission)
-    return {"messages": [AIMessage(text)], "reply": text}
+    # pending_card_id=None: pedir missão no meio de uma revisão abandona o cartão pendente
+    return {"messages": [AIMessage(text)], "reply": text, "pending_card_id": None}
