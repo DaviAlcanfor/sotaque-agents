@@ -1,5 +1,6 @@
 import base64
 import logging
+import re
 from typing import Final
 
 import httpx
@@ -21,6 +22,9 @@ GRAPH_COMMANDS: Final = {"/revisar", "/missao", "/alfabeto", "/quiz", "/simulado
 LOCAL_COMMANDS: Final = {"/nivel", "/lembretes", "/prova", "/criadores", "/anki"}
 APKG_MIME: Final = "application/octet-stream"
 MAX_ANSWER_CHARS: Final = 1800
+_CITATION_MARK: Final = re.compile(
+    r"\s*\[\d+\]"
+)  # marcadores [1][3] do Sonar não levam a lugar nenhum
 
 HELP: Final = (
     "📚 *Comandos*\n"
@@ -122,10 +126,11 @@ async def _creators(learner: LearnerProfile, arg: str, deps: TurnDeps) -> AgentR
         return _text(
             "Não consegui confirmar criadores com fontes. Tente descrever o tema de outro jeito."
         )
-    sources = "\n".join(f"• {url}" for url in answer.sources)
+    text = _CITATION_MARK.sub("", answer.text).strip()[:MAX_ANSWER_CHARS]
+    extra = [url for url in answer.sources if url not in text]  # as demais já estão no texto
+    more = "\n\n🔗 Mais fontes:\n" + "\n".join(f"• {url}" for url in extra) if extra else ""
     return _text(
-        f"🎬 *Para acompanhar em {LANGUAGES[learner.language].name_pt}*\n\n"
-        f"{answer.text[:MAX_ANSWER_CHARS]}\n\n🔗 Fontes:\n{sources}\n\n"
+        f"🎬 *Para acompanhar em {LANGUAGES[learner.language].name_pt}*\n\n{text}{more}\n\n"
         "⚠️ Confira os canais nos links: a busca pode errar ou estar desatualizada."
     )
 

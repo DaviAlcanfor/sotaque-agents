@@ -1,25 +1,35 @@
 # Deploy e como testar
 
-## O que já foi validado (sem contas externas)
+## Estado atual
+
+**No ar:** https://sotaque-agent-api.fastapicloud.dev (app `sotaque-agent-api` no FastAPI Cloud, banco no Neon, branch `production`).
+**Ainda não existe:** o `whatsapp-gateway` (depende da Green API) e o `GATEWAY_URL` no agent-api. Sem eles não há WhatsApp, missão diária nem lembretes.
+
+## O que já foi validado
 
 | Verificado | Como |
 |---|---|
-| 149 testes do agent-api e 17 do gateway, `mypy --strict`, `ruff` | `uv run pytest` em cada serviço, também no Python 3.12 |
-| Migração Alembic em **Postgres real** | `alembic upgrade head` em um Postgres local |
-| App sobe com `fastapi run` (entrypoint com layout `src/`), cria as tabelas do checkpointer | Rodou contra o Postgres local |
-| Fluxo completo pela API HTTP: escolha de idioma, alfabeto com imagens, revisão, quiz, `/sair`, `/nivel`, `/lembretes`, `/prova`, `/anki`, progresso | 20 checks ponta a ponta, estado persistido no Postgres |
-| Contrato gateway ↔ agent-api, rodando os dois serviços: webhook com token, allowlist, dedup, imagens antes do texto, `/progresso`, `/voz`, `/anki`, `/outbound` | Gateway real + agent-api real + uma Green API falsa que registra o que recebe |
+| 158 testes do agent-api e 17 do gateway, `mypy --strict`, `ruff` (agent-api também no Python 3.12) | `uv run pytest` em cada serviço |
+| Migração Alembic no **Postgres do Neon** (PostgreSQL 18) | `alembic upgrade head` com a conexão direta |
+| App sobe com `fastapi run` (entrypoint com layout `src/`) e foi **publicado** no FastAPI Cloud | `fastapi deploy` |
+| **LLMs reais pelo AI Gateway**: onboarding, correção estruturada (`claude-haiku-5.5`), conversa (`gpt-6-luna`) | Conversa de ponta a ponta contra o app publicado |
+| **Voz real**: TTS `openai/tts-1` devolve **OGG/Opus** (contêiner `OggS` + `OpusHead`, sem ffmpeg) e STT transcreve OGG | Ida e volta TTS → STT, e `/audio` no app publicado |
+| **Busca na web** (`perplexity/sonar`): `/criadores` devolve criadores com links | Chamada real; o gateway não devolve as fontes separadas, então o código pede as URLs no texto e descarta links que dão 404 |
+| Fluxo pela API HTTP: idioma, alfabeto com imagens, revisão, quiz, `/sair`, `/nivel`, `/lembretes`, `/prova`, `/anki`, progresso | 20 checks ponta a ponta com estado no Postgres |
+| Contrato gateway ↔ agent-api rodando os dois serviços | Gateway real + agent-api real + uma Green API falsa |
 
-## O que só dá para validar com as suas contas
+### Correções que a validação real forçou
+- O AI Gateway **não** tem `/v1/audio/speech` nem `/v1/audio/transcriptions` (404). A voz usa `/v4/ai/speech-model` e `/v4/ai/transcription-model`, com JSON e áudio em base64 (não multipart). O código foi reescrito (`audio/gateway.py`) e coberto por testes.
+- O STT padrão passou a ser `openai/gpt-transcribe` (a documentação da Vercel o recomenda no lugar do Whisper).
+- O onboarding terminava sem explicar os comandos (`onboarding-v5`).
+
+## O que ainda só dá para validar com a Green API
 
 | Pendência | Quando você descobre |
 |---|---|
-| `with_structured_output` do `anthropic/claude-haiku-5.5` pelo AI Gateway | Primeira conversa com um idioma já em onboarding |
-| `/audio/transcriptions` e `/audio/speech` do AI Gateway (se não existirem, trocar por Groq Whisper) | Mandar um áudio |
-| TTS sai em OGG/Opus e vira **bolha de voz** | `/voz on` e conversar |
-| Formato do token do webhook da Green API (`Authorization: Bearer`) | Primeira mensagem real |
+| Formato do token do webhook (`Authorization: Bearer`) | Primeira mensagem real |
+| A nota de voz OGG/Opus aparece como **bolha de voz** | `/voz on` e conversar |
 | Imagens com legenda e `.apkg` via `sendFileByUpload` | `/alfabeto` e `/anki` |
-| `perplexity/sonar` devolve `citations`/`search_results` pelo gateway | `/criadores` |
 | Qualidade das respostas em chinês e árabe | Conversar e pedir a um falante para conferir |
 
 ## Passo a passo

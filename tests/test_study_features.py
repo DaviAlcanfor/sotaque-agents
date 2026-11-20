@@ -261,28 +261,70 @@ async def test_creators_refuses_answers_without_sources_and_survives_search_fail
     assert "A busca falhou" in str((await _say(client, "/criadores jogos"))["text"])
 
 
+SONAR = "https://ai-gateway.vercel.sh/v1/chat/completions"
+
+
 @respx.mock
-async def test_sonar_search_reads_citations_and_search_results() -> None:
-    route = respx.post("https://ai-gateway.vercel.sh/v1/chat/completions").respond(
+async def test_sonar_search_reads_urls_from_text_citations_and_search_results() -> None:
+    route = respx.post(SONAR).respond(
         json={
-            "choices": [{"message": {"content": " Canal A "}}],
+            "choices": [{"message": {"content": " Canal A: https://a.example/1. "}}],
             "citations": ["https://a.example/1", "javascript:alert(1)"],
-            "search_results": [{"url": "https://a.example/1"}, {"url": "https://b.example/2"}],
+            "search_results": [{"url": "https://b.example/2"}],
         }
     )
+    respx.get(url__regex=r"https://[ab]\.example/.*").respond(200)
     async with httpx.AsyncClient() as http:
         answer = await SonarSearch(http).ask("sys", "pergunta")
 
-    assert answer.text == "Canal A"
-    assert answer.sources == [
-        "https://a.example/1",
-        "https://b.example/2",
-    ]  # sem duplicata nem esquema estranho
+    assert answer.text == "Canal A: https://a.example/1."
+    # sem duplicata, sem esquema estranho e sem o ponto final colado na URL
+    assert answer.sources == ["https://a.example/1", "https://b.example/2"]
     body = route.calls.last.request.content.decode()
-    assert (
-        "perplexity/sonar" in body
-        and "Bearer test-key" in route.calls.last.request.headers["authorization"]
+    assert "perplexity/sonar" in body
+    assert "Bearer test-key" in route.calls.last.request.headers["authorization"]
+
+
+@respx.mock
+async def test_sonar_search_cuts_citation_marks_glued_to_urls() -> None:
+    text = "Wipr — https://www.twitch.tv/wipr[1] e Gotaga https://www.twitch.tv/gotaga[5]."
+    respx.post(SONAR).respond(json={"choices": [{"message": {"content": text}}]})
+    respx.get(url__regex=r"https://www\.twitch\.tv/.*").respond(200)
+    async with httpx.AsyncClient() as http:
+        answer = await SonarSearch(http).ask("sys", "pergunta")
+
+    assert answer.sources == ["https://www.twitch.tv/wipr", "https://www.twitch.tv/gotaga"]
+
+
+@respx.mock
+async def test_sonar_search_drops_dead_links_but_keeps_unreachable_ones() -> None:
+    text = "- Vivo: https://ok.example/a\n- Morto: https://gone.example/b\n- Bloqueado: https://slow.example/c"
+    respx.post(SONAR).respond(json={"choices": [{"message": {"content": text}}]})
+    respx.get("https://ok.example/a").respond(200)
+    respx.get("https://gone.example/b").respond(404)
+    respx.get("https://slow.example/c").mock(side_effect=httpx.ConnectTimeout("lento"))
+    async with httpx.AsyncClient() as http:
+        answer = await SonarSearch(http).ask("sys", "pergunta")
+
+    assert "gone.example" not in answer.text and "gone.example" not in " ".join(answer.sources)
+    assert answer.sources == ["https://ok.example/a", "https://slow.example/c"]
+    assert "Vivo" in answer.text and "Bloqueado" in answer.text  # falha de rede não descarta
+
+
+async def test_creators_reply_strips_citation_marks_and_does_not_repeat_inline_links(
+    client: httpx.AsyncClient, repo: SqlLearnerRepository, search: FakeSearch
+) -> None:
+    from agent_api.search.web import SearchAnswer
+
+    await _onboarded(repo, FR)
+    search.answer = SearchAnswer(
+        "Gotaga [1] https://twitch.tv/gotaga [3]", ["https://twitch.tv/gotaga"]
     )
+
+    reply = str((await _say(client, "/criadores valorant"))["text"])
+
+    assert "[1]" not in reply and "[3]" not in reply
+    assert reply.count("https://twitch.tv/gotaga") == 1 and "Mais fontes" not in reply
 
 
 # ---------- Anki, ajuda ----------

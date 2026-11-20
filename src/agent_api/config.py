@@ -15,7 +15,7 @@ class Settings(BaseSettings):
 
     model_conversation: str = "openai/gpt-6-luna"
     model_structured: str = "anthropic/claude-haiku-5.5"
-    model_stt: str = "openai/whisper-1"
+    model_stt: str = "openai/gpt-transcribe"
     model_tts: str = "openai/tts-1"
     model_search: str = "perplexity/sonar"  # busca na web (/criadores)
     tts_voice: str = "alloy"
