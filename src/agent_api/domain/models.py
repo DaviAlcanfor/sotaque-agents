@@ -1,0 +1,51 @@
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from agent_api.domain.levels import CefrLevel, Interest
+
+MistakeCategory = Literal["grammar", "vocabulary", "spelling", "word_order", "pronunciation"]
+
+
+class LearnerProfile(BaseModel):
+    user_id: str
+    display_name: str = ""
+    level: CefrLevel = CefrLevel.A1
+    interests: list[Interest] = Field(default_factory=list)
+    onboarded: bool = False
+    voice_replies: bool = False
+    streak_days: int = 0
+    last_mission_date: date | None = None
+
+
+class Mistake(BaseModel):
+    original: str = Field(description="Trecho exato que o aluno escreveu/falou")
+    corrected: str = Field(description="Versão correta do trecho")
+    category: MistakeCategory
+    explanation_pt: str = Field(description="Explicação curta em português, 1 frase")
+
+
+class CorrectionResult(BaseModel):
+    has_mistakes: bool
+    mistakes: list[Mistake] = Field(default_factory=list, max_length=3)
+    natural_version: str | None = Field(
+        default=None, description="Como um nativo diria, se diferente do corrigido"
+    )
+
+
+class ReviewCard(BaseModel):
+    card_id: int | None = None
+    user_id: str
+    front: str  # ex.: 'Corrija: "I go to school yesterday"'
+    back: str  # ex.: "I went to school yesterday"
+    category: MistakeCategory = "grammar"
+    box: int = 1
+    due_at: datetime
+
+
+class Mission(BaseModel):
+    title: str
+    task_en: str = Field(description="A tarefa em inglês simples, adequada ao nível")
+    hint_pt: str = Field(description="Dica curta em português")
+    target_words: list[str] = Field(default_factory=list, max_length=5)

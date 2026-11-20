@@ -1,0 +1,36 @@
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from typing import Final
+
+from agent_api.domain.models import Mistake, ReviewCard
+
+FIRST_BOX: Final = 1
+LAST_BOX: Final = 5
+BOX_INTERVALS: Final[dict[int, timedelta]] = {
+    1: timedelta(days=1),
+    2: timedelta(days=2),
+    3: timedelta(days=4),
+    4: timedelta(days=7),
+    5: timedelta(days=15),
+}
+
+
+def schedule_next(card: ReviewCard, *, correct: bool, now: datetime) -> ReviewCard:
+    """Acertou sobe uma caixa; errou volta para a primeira."""
+    box = min(card.box + 1, LAST_BOX) if correct else FIRST_BOX
+    return card.model_copy(update={"box": box, "due_at": now + BOX_INTERVALS[box]})
+
+
+def cards_from_mistakes(
+    user_id: str, mistakes: Sequence[Mistake], now: datetime
+) -> list[ReviewCard]:
+    return [
+        ReviewCard(
+            user_id=user_id,
+            front=f'Corrija: "{m.original}"',
+            back=m.corrected,
+            category=m.category,
+            due_at=now + BOX_INTERVALS[FIRST_BOX],
+        )
+        for m in mistakes
+    ]

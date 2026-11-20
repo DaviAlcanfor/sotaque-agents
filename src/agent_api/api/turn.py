@@ -1,0 +1,93 @@
+import asyncio
+import logging
+from collections import defaultdict
+from datetime import UTC, datetime
+from typing import Final
+
+from langchain_core.callbacks import UsageMetadataCallbackHandler
+from langchain_core.messages import HumanMessage
+
+from agent_api.api.deps import TurnDeps
+from agent_api.config import get_settings
+from agent_api.domain.streak import local_today, next_streak
+from agent_api.graph.state import Command, TutorContext
+from agent_api.prompts.correction import CORRECTION_PROMPT_VERSION
+from agent_api.prompts.tutor import TUTOR_PROMPT_VERSION
+from agent_api.schemas.conversation import AgentReply, CorrectionOut
+
+logger = logging.getLogger("agent_api.turn")
+
+COMMANDS: Final[dict[str, Command]] = {"/revisar": "review", "/missao": "mission"}
+_TOKENS_PER_MTOK: Final = 1_000_000
+
+# ponytail: um Lock por usuário em memória; vale para 1 instância. Com várias, mover para Postgres.
+_user_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+
+def _log_usage(usage: UsageMetadataCallbackHandler) -> None:
+    """Loga versões de prompt e custo estimado. Sem user_id nem texto (AGENTS.md)."""
+    settings = get_settings()
+    tokens_in = sum(u["input_tokens"] for u in usage.usage_metadata.values())
+    tokens_out = sum(u["output_tokens"] for u in usage.usage_metadata.values())
+    cost = (
+        tokens_in * settings.price_in_per_mtok + tokens_out * settings.price_out_per_mtok
+    ) / _TOKENS_PER_MTOK
+    logger.info(
+        "turn prompts=%s,%s tokens_in=%d tokens_out=%d est_cost_usd=%.6f",
+        TUTOR_PROMPT_VERSION,
+        CORRECTION_PROMPT_VERSION,
+        tokens_in,
+        tokens_out,
+        cost,
+    )
+
+
+async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
+    async with _user_locks[user_id]:
+        learner = await deps.repository.get_or_create(user_id)
+        now = datetime.now(UTC)
+        command = COMMANDS.get(text.strip().lower(), "none")
+        usage = UsageMetadataCallbackHandler()
+        result = await deps.graph.ainvoke(
+            {
+                "messages": [HumanMessage(text)],
+                "learner": learner,
+                "command": command,
+                "correction": None,  # evita reaproveitar a correção do checkpoint anterior
+            },
+            config={"configurable": {"thread_id": user_id}, "callbacks": [usage]},
+            context=TutorContext(repository=deps.repository, now=now),
+        )
+        _log_usage(usage)
+
+        correction = result.get("correction")
+        reply_text: str = result["reply"]
+        # correction só existe no caminho de conversa em inglês: é nele que vale falar e contar missão.
+        if correction is not None:
+            await _count_mission(deps, learner.user_id, now)
+        audio = (
+            await deps.tts.synthesize_ogg_b64(reply_text)
+            if correction is not None and learner.voice_replies
+            else None
+        )
+        return AgentReply(
+            text=reply_text,
+            corrections=[
+                CorrectionOut(
+                    original=m.original, corrected=m.corrected, explanation_pt=m.explanation_pt
+                )
+                for m in (correction.mistakes if correction else [])
+            ],
+            audio_ogg_b64=audio,
+        )
+
+
+async def _count_mission(deps: TurnDeps, user_id: str, now: datetime) -> None:
+    today = local_today(now)
+    if not await deps.repository.complete_open_mission(user_id, today):
+        return
+    learner = await deps.repository.get_or_create(user_id)
+    streak = next_streak(learner.streak_days, learner.last_mission_date, today)
+    await deps.repository.save_profile(
+        learner.model_copy(update={"streak_days": streak, "last_mission_date": today})
+    )

@@ -1,0 +1,14 @@
+name: daily-mission
+on:
+  schedule:
+    - cron: "0 11 * * *" # 08:00 em São Paulo (UTC-3)
+  workflow_dispatch:
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/dispatch_missions.sh
+        env:
+          AGENT_API_URL: ${{ secrets.AGENT_API_URL }}
+          INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}

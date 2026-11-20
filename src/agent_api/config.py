@@ -1,0 +1,33 @@
+from functools import lru_cache
+from typing import Final
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+AI_GATEWAY_DEFAULT_URL: Final = "https://ai-gateway.vercel.sh/v1"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    ai_gateway_api_key: SecretStr
+    ai_gateway_base_url: str = AI_GATEWAY_DEFAULT_URL
+
+    model_conversation: str = "openai/gpt-6-luna"
+    model_structured: str = "anthropic/claude-haiku-5.5"
+    model_stt: str = "openai/whisper-1"
+    model_tts: str = "openai/tts-1"
+    tts_voice: str = "alloy"
+
+    # Preço por 1M de tokens, só para estimar custo nos logs (US$).
+    price_in_per_mtok: float = 0.10
+    price_out_per_mtok: float = 0.50
+
+    database_url: SecretStr  # postgresql://... (Neon/Supabase)
+    internal_api_key: SecretStr  # compartilhada com o gateway
+    gateway_url: str = ""  # base URL do whatsapp-gateway, usada pelo dispatch de missões
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
