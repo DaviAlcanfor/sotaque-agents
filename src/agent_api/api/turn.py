@@ -8,7 +8,10 @@ from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.messages import HumanMessage
 
 from agent_api.api.deps import TurnDeps
+from agent_api.api.language import handle_language
 from agent_api.config import get_settings
+from agent_api.domain.languages import Language
+from agent_api.domain.models import LearnerProfile
 from agent_api.domain.streak import local_today, next_streak
 from agent_api.graph.state import Command, TutorContext
 from agent_api.prompts.correction import CORRECTION_PROMPT_VERSION
@@ -24,7 +27,7 @@ _TOKENS_PER_MTOK: Final = 1_000_000
 _user_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
-def _log_usage(usage: UsageMetadataCallbackHandler) -> None:
+def _log_usage(usage: UsageMetadataCallbackHandler, language: Language) -> None:
     """Loga versões de prompt e custo estimado. Sem user_id nem texto (AGENTS.md)."""
     settings = get_settings()
     tokens_in = sum(u["input_tokens"] for u in usage.usage_metadata.values())
@@ -33,7 +36,8 @@ def _log_usage(usage: UsageMetadataCallbackHandler) -> None:
         tokens_in * settings.price_in_per_mtok + tokens_out * settings.price_out_per_mtok
     ) / _TOKENS_PER_MTOK
     logger.info(
-        "turn prompts=%s,%s tokens_in=%d tokens_out=%d est_cost_usd=%.6f",
+        "turn lang=%s prompts=%s,%s tokens_in=%d tokens_out=%d est_cost_usd=%.6f",
+        language.value,
         TUTOR_PROMPT_VERSION,
         CORRECTION_PROMPT_VERSION,
         tokens_in,
@@ -42,9 +46,20 @@ def _log_usage(usage: UsageMetadataCallbackHandler) -> None:
     )
 
 
+def thread_id(user_id: str, language: Language) -> str:
+    """Uma conversa (memória) por idioma: trocar de idioma não mistura o histórico."""
+    return f"{user_id}:{language.value}"
+
+
 async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
     async with _user_locks[user_id]:
-        learner = await deps.repository.get_or_create(user_id)
+        language_reply = await handle_language(user_id, text, deps.repository)
+        if language_reply is not None:
+            return language_reply
+
+        language = await deps.repository.get_active_language(user_id)
+        assert language is not None  # handle_language garante um idioma ativo daqui em diante
+        learner = await deps.repository.get_or_create(user_id, language)
         now = datetime.now(UTC)
         command = COMMANDS.get(text.strip().lower(), "none")
         usage = UsageMetadataCallbackHandler()
@@ -55,16 +70,19 @@ async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
                 "command": command,
                 "correction": None,  # evita reaproveitar a correção do checkpoint anterior
             },
-            config={"configurable": {"thread_id": user_id}, "callbacks": [usage]},
+            config={
+                "configurable": {"thread_id": thread_id(user_id, language)},
+                "callbacks": [usage],
+            },
             context=TutorContext(repository=deps.repository, now=now),
         )
-        _log_usage(usage)
+        _log_usage(usage, language)
 
         correction = result.get("correction")
         reply_text: str = result["reply"]
-        # correction só existe no caminho de conversa em inglês: é nele que vale falar e contar missão.
+        # correction só existe no caminho de conversa: é nele que vale falar e contar missão.
         if correction is not None:
-            await _count_mission(deps, learner.user_id, now)
+            await _count_mission(deps, learner, now)
         audio = (
             await deps.tts.synthesize_ogg_b64(reply_text)
             if correction is not None and learner.voice_replies
@@ -82,12 +100,12 @@ async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
         )
 
 
-async def _count_mission(deps: TurnDeps, user_id: str, now: datetime) -> None:
+async def _count_mission(deps: TurnDeps, learner: LearnerProfile, now: datetime) -> None:
     today = local_today(now)
-    if not await deps.repository.complete_open_mission(user_id, today):
+    if not await deps.repository.complete_open_mission(learner.user_id, learner.language, today):
         return
-    learner = await deps.repository.get_or_create(user_id)
-    streak = next_streak(learner.streak_days, learner.last_mission_date, today)
+    fresh = await deps.repository.get_or_create(learner.user_id, learner.language)
+    streak = next_streak(fresh.streak_days, fresh.last_mission_date, today)
     await deps.repository.save_profile(
-        learner.model_copy(update={"streak_days": streak, "last_mission_date": today})
+        fresh.model_copy(update={"streak_days": streak, "last_mission_date": today})
     )

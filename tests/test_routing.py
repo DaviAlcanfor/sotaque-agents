@@ -1,3 +1,4 @@
+from agent_api.domain.languages import Language
 from agent_api.domain.models import LearnerProfile
 from agent_api.graph.routing import route
 from agent_api.graph.state import TutorState
@@ -6,7 +7,7 @@ from agent_api.graph.state import TutorState
 def _state(*, onboarded: bool = True, **extra: object) -> TutorState:
     state: dict[str, object] = {
         "messages": [],
-        "learner": LearnerProfile(user_id="u1", onboarded=onboarded),
+        "learner": LearnerProfile(user_id="u1", language=Language.FR, onboarded=onboarded),
         **extra,
     }
     return state  # type: ignore[return-value]  # TypedDict montado dinamicamente no teste

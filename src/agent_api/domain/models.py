@@ -3,18 +3,22 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel, Interest
 
 MistakeCategory = Literal["grammar", "vocabulary", "spelling", "word_order", "pronunciation"]
 
 
 class LearnerProfile(BaseModel):
+    """Perfil de um aluno em UM idioma: nível, interesses e streak são por idioma."""
+
     user_id: str
+    language: Language
     display_name: str = ""
     level: CefrLevel = CefrLevel.A1
     interests: list[Interest] = Field(default_factory=list)
     onboarded: bool = False
-    voice_replies: bool = False
+    voice_replies: bool = False  # preferência do usuário (vale para todos os idiomas)
     streak_days: int = 0
     last_mission_date: date | None = None
 
@@ -37,6 +41,7 @@ class CorrectionResult(BaseModel):
 class ReviewCard(BaseModel):
     card_id: int | None = None
     user_id: str
+    language: Language
     front: str  # ex.: 'Corrija: "I go to school yesterday"'
     back: str  # ex.: "I went to school yesterday"
     category: MistakeCategory = "grammar"
@@ -46,6 +51,6 @@ class ReviewCard(BaseModel):
 
 class Mission(BaseModel):
     title: str
-    task_en: str = Field(description="A tarefa em inglês simples, adequada ao nível")
+    task: str = Field(description="A tarefa no idioma estudado, adequada ao nível")
     hint_pt: str = Field(description="Dica curta em português")
     target_words: list[str] = Field(default_factory=list, max_length=5)

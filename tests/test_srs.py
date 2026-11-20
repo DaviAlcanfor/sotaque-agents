@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime, timedelta
 
+from agent_api.domain.languages import Language
 from agent_api.domain.models import ReviewCard
 from agent_api.domain.srs import LAST_BOX, schedule_next
 from agent_api.domain.streak import next_streak
@@ -8,7 +9,7 @@ NOW = datetime(2026, 11, 20, tzinfo=UTC)
 
 
 def _card(box: int) -> ReviewCard:
-    return ReviewCard(user_id="u1", front="f", back="b", box=box, due_at=NOW)
+    return ReviewCard(user_id="u1", language=Language.FR, front="f", back="b", box=box, due_at=NOW)
 
 
 def test_correct_answer_moves_card_up() -> None:

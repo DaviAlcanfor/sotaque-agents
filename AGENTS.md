@@ -1,7 +1,9 @@
 # AGENTS.md
 
 ## Projeto
-Idioma em Contexto: tutor de inglês (A1–A2) para brasileiros, via WhatsApp.
+Sotaque (Idioma em Contexto): tutor de idiomas (A1–A2) para brasileiros, via WhatsApp.
+Idiomas: francês, chinês, árabe e inglês; o idioma é dado do aluno (`domain/languages.py`),
+nunca hardcoded em prompts ou nós. Prompts recebem o idioma pelo perfil (`learner.language`).
 Dois serviços: `services/agent-api` (LangGraph + FastAPI) e `services/whatsapp-gateway`
 (webhook da Green API). Leia ARCHITECTURE.md antes de qualquer mudança estrutural.
 

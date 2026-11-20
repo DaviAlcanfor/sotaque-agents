@@ -18,6 +18,6 @@ async def correction_node(state: TutorState, runtime: Runtime[TutorContext]) -> 
     assert isinstance(result, CorrectionResult)
 
     if result.has_mistakes:
-        cards = cards_from_mistakes(state["learner"].user_id, result.mistakes, runtime.context.now)
+        cards = cards_from_mistakes(state["learner"], result.mistakes, runtime.context.now)
         await runtime.context.repository.add_cards(cards)
     return {"correction": result}

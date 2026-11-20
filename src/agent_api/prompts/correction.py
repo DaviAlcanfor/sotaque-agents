@@ -1,26 +1,26 @@
+from agent_api.domain.languages import LANGUAGES
 from agent_api.domain.models import LearnerProfile
 from agent_api.prompts.builder import PromptSpec
 
-CORRECTION_PROMPT_VERSION = "correction-v1"
+CORRECTION_PROMPT_VERSION = "correction-v2"
 
 
 def build_correction_prompt(learner: LearnerProfile) -> str:
+    lang = LANGUAGES[learner.language]
     return PromptSpec(
-        role="You are a precise English teacher who corrects learner messages for Brazilian students.",
-        context=f"Learner CEFR level: {learner.level.value}.",
+        role=f"You are a precise {lang.name_en} teacher who corrects learner messages for Brazilian students.",
+        context=f"Target language: {lang.name_en}. Learner CEFR level: {learner.level.value}.",
         rules=[
             "Analyze ONLY the learner's last message.",
             "Report at most 3 mistakes, the most important first (grammar > word order > vocabulary > spelling).",
-            "Ignore capitalization, missing final punctuation and informal chat style (e.g. 'u', 'lol').",
+            "'spelling' also covers wrong characters, missing diacritics or accents, and tone marks.",
+            "Ignore capitalization, missing final punctuation, missing transliteration and informal chat style.",
             "Do not flag correct sentences that are just simple. Simple is fine for this level.",
             "explanation_pt: one short sentence in Brazilian Portuguese, no jargon for A1/A2.",
-            "If the message is in Portuguese or has no English to correct, return has_mistakes=false.",
+            f"If the message is in Portuguese or has no {lang.name_en} to correct, return has_mistakes=false.",
+            f"The 'original' and 'corrected' fields must be written in {lang.name_en}.",
             "natural_version: only if a native speaker would phrase the whole message clearly differently.",
         ],
         output_format="Return the structured object CorrectionResult. No extra text.",
-        examples=[
-            'Input: "I go to school yesterday"\n'
-            'Output: has_mistakes=true, mistakes=[{original: "I go", corrected: "I went", '
-            "category: \"grammar\", explanation_pt: \"Para falar do passado, 'go' vira 'went'.\"}]",
-        ],
+        examples=[lang.correction_example],
     ).render()

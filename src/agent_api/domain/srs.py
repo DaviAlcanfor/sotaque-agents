@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Final
 
-from agent_api.domain.models import Mistake, ReviewCard
+from agent_api.domain.models import LearnerProfile, Mistake, ReviewCard
 
 FIRST_BOX: Final = 1
 LAST_BOX: Final = 5
@@ -22,11 +22,12 @@ def schedule_next(card: ReviewCard, *, correct: bool, now: datetime) -> ReviewCa
 
 
 def cards_from_mistakes(
-    user_id: str, mistakes: Sequence[Mistake], now: datetime
+    learner: LearnerProfile, mistakes: Sequence[Mistake], now: datetime
 ) -> list[ReviewCard]:
     return [
         ReviewCard(
-            user_id=user_id,
+            user_id=learner.user_id,
+            language=learner.language,
             front=f'Corrija: "{m.original}"',
             back=m.corrected,
             category=m.category,

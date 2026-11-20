@@ -29,7 +29,10 @@ async def _is_correct(card: ReviewCard, answer: str) -> bool:
         return True
     llm = build_chat_model("structured").with_structured_output(Verdict)
     verdict = await llm.ainvoke(
-        [SystemMessage(build_review_prompt(card.front, card.back)), HumanMessage(answer)]
+        [
+            SystemMessage(build_review_prompt(card.language, card.front, card.back)),
+            HumanMessage(answer),
+        ]
     )
     assert isinstance(verdict, Verdict)
     return verdict.correct
@@ -60,7 +63,8 @@ async def review_node(state: TutorState, runtime: Runtime[TutorContext]) -> dict
             return _done(card.front, pending_id)
         pending_id = None
 
-    nxt = await repo.next_due_card(state["learner"].user_id, now)
+    learner = state["learner"]
+    nxt = await repo.next_due_card(learner.user_id, learner.language, now)
     if nxt is None:
         return _done(feedback + NOTHING_TO_REVIEW, None)
     return _done(feedback + nxt.front, nxt.card_id)

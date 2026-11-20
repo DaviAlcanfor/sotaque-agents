@@ -10,7 +10,7 @@ from agent_api.prompts.mission import build_mission_prompt
 
 def format_mission(mission: Mission) -> str:
     words = f"\nUse: {', '.join(mission.target_words)}" if mission.target_words else ""
-    return f"🎯 Mission: {mission.title}\n{mission.task_en}{words}\n💡 {mission.hint_pt}"
+    return f"🎯 Missão: {mission.title}\n{mission.task}{words}\n💡 {mission.hint_pt}"
 
 
 async def mission_node(state: TutorState, runtime: Runtime[TutorContext]) -> dict[str, object]:
@@ -19,6 +19,7 @@ async def mission_node(state: TutorState, runtime: Runtime[TutorContext]) -> dic
     assert isinstance(mission, Mission)
 
     day = local_today(runtime.context.now)
-    await runtime.context.repository.add_mission(state["learner"].user_id, day, mission)
+    learner = state["learner"]
+    await runtime.context.repository.add_mission(learner.user_id, learner.language, day, mission)
     text = format_mission(mission)
     return {"messages": [AIMessage(text)], "reply": text}

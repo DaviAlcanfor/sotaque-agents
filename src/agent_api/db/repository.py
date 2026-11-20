@@ -5,7 +5,8 @@ from typing import Protocol
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_api.db.tables import LearnerRow, MissionRow, ReviewCardRow
+from agent_api.db.tables import LearnerRow, MissionRow, ReviewCardRow, UserRow
+from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel, Interest
 from agent_api.domain.models import (
     LearnerProfile,
@@ -16,16 +17,23 @@ from agent_api.domain.models import (
 
 
 class LearnerRepository(Protocol):
-    async def get_or_create(self, user_id: str) -> LearnerProfile: ...
+    async def get_active_language(self, user_id: str) -> Language | None: ...
+    async def set_active_language(self, user_id: str, language: Language) -> None: ...
+    async def set_voice_replies(self, user_id: str, enabled: bool) -> None: ...
+    async def get_or_create(self, user_id: str, language: Language) -> LearnerProfile: ...
     async def save_profile(self, profile: LearnerProfile) -> None: ...
-    async def list_onboarded_ids(self) -> list[str]: ...
+    async def list_ready_user_ids(self) -> list[str]: ...
     async def add_cards(self, cards: Sequence[ReviewCard]) -> None: ...
     async def get_card(self, card_id: int) -> ReviewCard | None: ...
-    async def next_due_card(self, user_id: str, now: datetime) -> ReviewCard | None: ...
+    async def next_due_card(
+        self, user_id: str, language: Language, now: datetime
+    ) -> ReviewCard | None: ...
     async def update_card(self, card: ReviewCard) -> None: ...
-    async def mistake_counts(self, user_id: str) -> dict[str, int]: ...
-    async def add_mission(self, user_id: str, day: date, mission: Mission) -> None: ...
-    async def complete_open_mission(self, user_id: str, day: date) -> bool: ...
+    async def mistake_counts(self, user_id: str, language: Language) -> dict[str, int]: ...
+    async def add_mission(
+        self, user_id: str, language: Language, day: date, mission: Mission
+    ) -> None: ...
+    async def complete_open_mission(self, user_id: str, language: Language, day: date) -> bool: ...
 
 
 def _csv(items: Sequence[str]) -> str:
@@ -37,14 +45,15 @@ def _utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-def _to_profile(row: LearnerRow) -> LearnerProfile:
+def _to_profile(row: LearnerRow, user: UserRow) -> LearnerProfile:
     return LearnerProfile(
         user_id=row.user_id,
+        language=Language(row.language),
         display_name=row.display_name,
         level=CefrLevel(row.level),
         interests=[Interest(i) for i in row.interests.split(",") if i],
         onboarded=row.onboarded,
-        voice_replies=row.voice_replies,
+        voice_replies=user.voice_replies,
         streak_days=row.streak_days,
         last_mission_date=row.last_mission_date,
     )
@@ -55,6 +64,7 @@ def _to_card(row: ReviewCardRow) -> ReviewCard:
     return ReviewCard(
         card_id=row.card_id,
         user_id=row.user_id,
+        language=Language(row.language),
         front=row.front,
         back=row.back,
         category=category,
@@ -63,39 +73,78 @@ def _to_card(row: ReviewCardRow) -> ReviewCard:
     )
 
 
+async def _user(session: AsyncSession, user_id: str) -> UserRow:
+    user = await session.get(UserRow, user_id)
+    if user is None:
+        user = UserRow(user_id=user_id)
+        session.add(user)
+        await session.flush()
+    return user
+
+
 class SqlLearnerRepository:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def get_or_create(self, user_id: str) -> LearnerProfile:
+    async def get_active_language(self, user_id: str) -> Language | None:
         async with self._sessions() as session:
-            row = await session.get(LearnerRow, user_id)
+            user = await session.get(UserRow, user_id)
+            return Language(user.active_language) if user and user.active_language else None
+
+    async def set_active_language(self, user_id: str, language: Language) -> None:
+        async with self._sessions() as session:
+            (await _user(session, user_id)).active_language = language.value
+            await session.commit()
+
+    async def set_voice_replies(self, user_id: str, enabled: bool) -> None:
+        async with self._sessions() as session:
+            (await _user(session, user_id)).voice_replies = enabled
+            await session.commit()
+
+    async def get_or_create(self, user_id: str, language: Language) -> LearnerProfile:
+        """Perfil novo herda o nome de outro idioma do mesmo usuário (não pergunta de novo)."""
+        async with self._sessions() as session:
+            user = await _user(session, user_id)
+            row = await session.get(LearnerRow, (user_id, language.value))
             if row is None:
-                row = LearnerRow(user_id=user_id)
+                known_name = await session.scalar(
+                    select(LearnerRow.display_name)
+                    .where(LearnerRow.user_id == user_id, LearnerRow.display_name != "")
+                    .limit(1)
+                )
+                row = LearnerRow(user_id=user_id, language=language.value)
+                row.display_name = known_name or ""
                 session.add(row)
-                await session.commit()
-                await session.refresh(row)
-            return _to_profile(row)
+            await session.commit()
+            await session.refresh(row)
+            return _to_profile(row, user)
 
     async def save_profile(self, profile: LearnerProfile) -> None:
         async with self._sessions() as session:
-            row = await session.get(LearnerRow, profile.user_id) or LearnerRow(
-                user_id=profile.user_id
-            )
+            await _user(session, profile.user_id)
+            row = await session.get(LearnerRow, (profile.user_id, profile.language.value))
+            if row is None:
+                row = LearnerRow(user_id=profile.user_id, language=profile.language.value)
             row.display_name = profile.display_name
             row.level = profile.level.value
             row.interests = _csv([i.value for i in profile.interests])
             row.onboarded = profile.onboarded
-            row.voice_replies = profile.voice_replies
             row.streak_days = profile.streak_days
             row.last_mission_date = profile.last_mission_date
             session.add(row)
             await session.commit()
 
-    async def list_onboarded_ids(self) -> list[str]:
+    async def list_ready_user_ids(self) -> list[str]:
+        """Usuários cujo idioma ativo já passou pelo onboarding (recebem a missão diária)."""
         async with self._sessions() as session:
             result = await session.scalars(
-                select(LearnerRow.user_id).where(LearnerRow.onboarded.is_(True))
+                select(UserRow.user_id)
+                .join(
+                    LearnerRow,
+                    (LearnerRow.user_id == UserRow.user_id)
+                    & (LearnerRow.language == UserRow.active_language),
+                )
+                .where(LearnerRow.onboarded.is_(True))
             )
             return list(result)
 
@@ -104,6 +153,7 @@ class SqlLearnerRepository:
             session.add_all(
                 ReviewCardRow(
                     user_id=c.user_id,
+                    language=c.language.value,
                     front=c.front,
                     back=c.back,
                     category=c.category,
@@ -119,11 +169,17 @@ class SqlLearnerRepository:
             row = await session.get(ReviewCardRow, card_id)
             return _to_card(row) if row else None
 
-    async def next_due_card(self, user_id: str, now: datetime) -> ReviewCard | None:
+    async def next_due_card(
+        self, user_id: str, language: Language, now: datetime
+    ) -> ReviewCard | None:
         async with self._sessions() as session:
             row = await session.scalar(
                 select(ReviewCardRow)
-                .where(ReviewCardRow.user_id == user_id, ReviewCardRow.due_at <= now)
+                .where(
+                    ReviewCardRow.user_id == user_id,
+                    ReviewCardRow.language == language.value,
+                    ReviewCardRow.due_at <= now,
+                )
                 .order_by(ReviewCardRow.due_at)
                 .limit(1)
             )
@@ -140,36 +196,40 @@ class SqlLearnerRepository:
             row.due_at = card.due_at
             await session.commit()
 
-    async def mistake_counts(self, user_id: str) -> dict[str, int]:
+    async def mistake_counts(self, user_id: str, language: Language) -> dict[str, int]:
         async with self._sessions() as session:
             result = await session.execute(
                 select(ReviewCardRow.category, func.count())
-                .where(ReviewCardRow.user_id == user_id)
+                .where(ReviewCardRow.user_id == user_id, ReviewCardRow.language == language.value)
                 .group_by(ReviewCardRow.category)
             )
             return {category: count for category, count in result.all()}
 
-    async def add_mission(self, user_id: str, day: date, mission: Mission) -> None:
+    async def add_mission(
+        self, user_id: str, language: Language, day: date, mission: Mission
+    ) -> None:
         async with self._sessions() as session:
             session.add(
                 MissionRow(
                     user_id=user_id,
+                    language=language.value,
                     day=day,
                     title=mission.title,
-                    task_en=mission.task_en,
+                    task=mission.task,
                     hint_pt=mission.hint_pt,
                     target_words=_csv(mission.target_words),
                 )
             )
             await session.commit()
 
-    async def complete_open_mission(self, user_id: str, day: date) -> bool:
+    async def complete_open_mission(self, user_id: str, language: Language, day: date) -> bool:
         """Marca a missão do dia como respondida. False se não havia missão aberta."""
         async with self._sessions() as session:
             row = await session.scalar(
                 select(MissionRow)
                 .where(
                     MissionRow.user_id == user_id,
+                    MissionRow.language == language.value,
                     MissionRow.day == day,
                     MissionRow.answered.is_(False),
                 )

@@ -1,6 +1,8 @@
 # Idioma em Contexto: plano de execução inicial (WhatsApp via Green API)
 
 > Versão: 0.1 · Data: 20/11/2026 · Escopo: uso pessoal (1 aluno), inglês para brasileiros, A1–A2
+>
+> **Atualização:** o escopo passou a ser multi-idioma (francês, chinês, árabe e inglês). Este plano continua valendo para fases, infraestrutura e decisões; o que mudou está em [docs/decisions/0004-multi-language.md](docs/decisions/0004-multi-language.md). Os trechos de código abaixo mostram a versão só-inglês.
 
 ---
 

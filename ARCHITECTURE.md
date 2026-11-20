@@ -28,13 +28,13 @@ O gateway mantém uma cópia dos modelos de resposta em `agent_client.py`. Mudou
 
 ## 4. Grafo
 `START → route() → onboarding | correct → converse | review | mission → END`
-Estado persistido por `thread_id = user_id` (AsyncPostgresSaver). O roteamento é determinístico.
+Estado persistido por `thread_id = "{user_id}:{idioma}"` (AsyncPostgresSaver). O roteamento é determinístico.
 
-Comandos: `/revisar` e `/missao` entram no grafo. `/voz on|off` e `/progresso` são resolvidos
+Comandos: `/idioma` é resolvido no agent-api antes do grafo (sem LLM); `/revisar` e `/missao` entram no grafo. `/voz on|off` e `/progresso` são resolvidos
 no gateway chamando as rotas de `learners` (não precisam de LLM).
 
 ## 5. Dados
-`learners`, `review_cards`, `missions` (Alembic) + tabelas do checkpointer.
+`users` (idioma ativo, `/voz`), `learners` (perfil por usuário e idioma), `review_cards`, `missions` (Alembic) + tabelas do checkpointer.
 A deduplicação por `idMessage` fica em memória no gateway (sem banco).
 
 ## 6. Decisões

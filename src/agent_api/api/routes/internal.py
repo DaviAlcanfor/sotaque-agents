@@ -20,7 +20,7 @@ async def dispatch_missions(
     """Chamado pelo cron. O envio é do gateway, que aplica a allowlist."""
     settings = get_settings()
     sent = failed = 0
-    for user_id in await repository.list_onboarded_ids():
+    for user_id in await repository.list_ready_user_ids():
         try:
             reply = await run_turn(user_id, "/missao", deps)
             response = await http.post(

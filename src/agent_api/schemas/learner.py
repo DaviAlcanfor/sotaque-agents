@@ -1,10 +1,12 @@
 from pydantic import BaseModel
 
+from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel, Interest
 
 
 class LearnerProfileOut(BaseModel):
     user_id: str
+    language: Language
     display_name: str
     level: CefrLevel
     interests: list[Interest]
@@ -18,6 +20,7 @@ class PreferencesIn(BaseModel):
 
 
 class ProgressOut(BaseModel):
+    language_label: str  # ex.: "🇫🇷 Francês"; o gateway só exibe
     level: CefrLevel
     streak_days: int
     mistakes_by_category: dict[str, int]
