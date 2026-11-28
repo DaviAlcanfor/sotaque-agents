@@ -3,7 +3,11 @@
 ## Estado atual
 
 **No ar:** https://sotaque-agent-api.fastapicloud.dev (app `sotaque-agent-api` no FastAPI Cloud, banco no Neon, branch `production`).
-**Ainda não existe:** o `whatsapp-gateway` (depende da Green API) e o `GATEWAY_URL` no agent-api. Sem eles não há WhatsApp, missão diária nem lembretes.
+**Gateways disponíveis:**
+- `services/telegram-gateway`: usa a Bot API oficial do Telegram (grátis, zero risco de ban, sem segundo chip). Permite testar direto do PC com `poll_local.py` ou publicar no FastAPI Cloud via webhook.
+- `services/whatsapp-gateway`: usa a Green API (requer chip secundário e conta na Green API).
+
+Sem um gateway publicado e `GATEWAY_URL` configurado no `agent-api`, não há missão diária nem lembretes proativos.
 
 ## O que já foi validado
 
@@ -53,6 +57,11 @@ uv run alembic upgrade head
 3. **Com a chave real do AI Gateway:** no Swagger, `POST /v1/conversations/{user_id}/messages` com `{"text": "oi"}`, depois `{"text": "francês"}`, e responda o onboarding. Isso valida o Haiku estruturado, a correção e a conversa.
 4. **Áudio:** `POST /v1/conversations/{user_id}/audio` com um `.ogg`. Valida o STT.
 5. **WhatsApp:** só depois do deploy (passo 4), que dá a URL pública do webhook.
+6. **Telegram (protótipo local sem deploy):**
+   - Crie o bot no `@BotFather` (`/newbot`) e copie o token.
+   - Pegue o seu `chat_id` numérico no `@userinfobot` (ou envie uma mensagem pro bot e veja em `https://api.telegram.org/bot<TOKEN>/getUpdates`).
+   - Crie `services/telegram-gateway/.env` com `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_IDS`, `AGENT_API_URL=https://sotaque-agent-api.fastapicloud.dev` e `INTERNAL_API_KEY`.
+   - Rode `cd services/telegram-gateway && uv sync && uv run python poll_local.py` e mande `/start` no Telegram.
 
 ### 4. Deploy no FastAPI Cloud
 Em cada serviço (o login abre o navegador; só você consegue fazer):
@@ -80,6 +89,20 @@ uv run fastapi cloud env set INTERNAL_API_KEY "..." --secret
 Depois, volte ao agent-api e defina `GATEWAY_URL` com a URL do gateway (as mensagens proativas passam por ele).
 Cada `env set` redeploya o app; use `--no-redeploy` nos primeiros e deixe o último redeployar.
 Logs: `uv run fastapi cloud logs`.
+
+Para publicar o **Telegram** em vez do WhatsApp:
+```powershell
+cd services/telegram-gateway
+uv run fastapi deploy
+uv run fastapi cloud env set TELEGRAM_BOT_TOKEN "..." --secret --no-redeploy
+uv run fastapi cloud env set TELEGRAM_WEBHOOK_SECRET "..." --secret --no-redeploy
+uv run fastapi cloud env set ALLOWED_CHAT_IDS "123456789" --no-redeploy
+uv run fastapi cloud env set AGENT_API_URL "https://<agent-api>.fastapicloud.dev" --no-redeploy
+uv run fastapi cloud env set INTERNAL_API_KEY "..." --secret
+```
+Depois registre o webhook no Telegram (substituindo `<TOKEN>`, `<GATEWAY>` e `<SECRET>`):
+`https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<GATEWAY>/webhooks/telegram&secret_token=<SECRET>`
+E defina `GATEWAY_URL=https://<GATEWAY>` no `agent-api` para habilitar `/missao` e `/lembretes`.
 
 ### 5. Green API
 No console da instância: webhook URL `https://<gateway>/webhooks/green-api`, `webhookUrlToken` igual a `GREEN_WEBHOOK_TOKEN`, e ligue só as notificações de mensagem recebida. Se o gateway responder 401 aos webhooks, confira no log como o token chega (PLAN.md §15).
