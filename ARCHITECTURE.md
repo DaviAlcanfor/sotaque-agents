@@ -1,13 +1,13 @@
 # ARCHITECTURE.md
 
 ## 1. Contexto
-Tutor de inglês para uso pessoal, entregue pelo WhatsApp. Canal não oficial (Green API).
+Tutor de idiomas para uso pessoal, entregue pelo WhatsApp (Cloud API oficial da Meta) ou Telegram.
 
 ## 2. Serviços
 | Serviço | Responsabilidade | Deploy |
 |---|---|---|
-| agent-api | Grafo LangGraph, regras pedagógicas, STT/TTS, persistência | FastAPI Cloud |
-| whatsapp-gateway | Webhook Green API, allowlist, dedup, formatação, envio | FastAPI Cloud |
+| agent-api | Tutor (Pydantic AI), regras pedagógicas, STT/TTS, persistência | FastAPI Cloud |
+| whatsapp-gateway | Webhook da Meta, allowlist, dedup, formatação, envio | FastAPI Cloud |
 
 ## 3. Contrato agent-api (v1)
 Auth: header `X-Internal-Key` em todas as rotas, menos `/health`.
@@ -22,29 +22,33 @@ Auth: header `X-Internal-Key` em todas as rotas, menos `/health`.
 | `POST /internal/missions/dispatch` (cron diário) | — | `DispatchResult` |
 | `POST /internal/reminders/dispatch` (cron de hora em hora) | — | `DispatchResult` |
 
-Contrato whatsapp-gateway: `POST /webhooks/green-api` (token Bearer da Green API) e
-`POST /outbound` (`X-Internal-Key`, só para chats da allowlist).
+Contrato whatsapp-gateway: `GET /webhooks/whatsapp` (handshake `hub.verify_token`), `POST /webhooks/whatsapp`
+(assinatura `X-Hub-Signature-256`) e `POST /outbound` (`X-Internal-Key`, só para números da allowlist).
+Mensagem proativa fora da janela de 24h da Meta cai no template aprovado (`META_NUDGE_TEMPLATE`).
 
 O gateway mantém uma cópia dos modelos de resposta em `agent_client.py`. Mudou o contrato, mudam os dois.
 
-## 4. Grafo
-`START → route() → onboarding | correct → converse | review | mission → END`
-Estado persistido por `thread_id = "{user_id}:{idioma}"` (AsyncPostgresSaver). O roteamento é determinístico.
+## 4. Tutor
+`run_turn → dispatch → route() → onboarding | converse (correção + tutor) | review | mission | alphabet | quiz | exam | cancel`
+O roteamento (`tutor/dispatch.py`) é determinístico e testável sem LLM; cada handler em `tutor/handlers/` recebe um `Turn` e devolve um `Outcome`.
+Chamadas de LLM são agentes Pydantic AI (`output_type` tipado) executados por `llm/factory.py:run_agent`.
+O modo de prática pendente (`Pending`: cartão, quiz ou simulado) fica em `learners.pending`; o histórico, em `chat_messages` (janela de 20 falas). Ambos são por (usuário, idioma).
 
-Comandos: `/idioma` é resolvido no agent-api antes do grafo (sem LLM); `/revisar`, `/missao` e `/alfabeto` entram no grafo (e têm prioridade sobre um cartão de revisão pendente, que descartam).
+Comandos: `/idioma` é resolvido no agent-api antes do tutor (sem LLM); `/revisar`, `/missao`, `/alfabeto`, `/quiz`, `/simulado` e `/sair` entram no tutor (e têm prioridade sobre um modo pendente, que descartam).
 `AgentReply.images` (PNG base64 + legenda) carrega as lições de alfabeto e as perguntas de cartões de alfabeto;
-o grafo guarda só os símbolos (`lesson_symbols`/`quiz_symbols`) e `run_turn` monta as imagens, para o checkpoint não gravar PNGs. `/voz on|off` e `/progresso` são resolvidos
+o `Outcome` guarda só os símbolos (`lesson_symbols`/`quiz_symbols`) e `run_turn` monta as imagens. `/voz on|off` e `/progresso` são resolvidos
 no gateway chamando as rotas de `learners` (não precisam de LLM).
 
 ## 5. Dados
-`users` (idioma ativo, `/voz`), `learners` (perfil por usuário e idioma), `review_cards`, `missions` (Alembic) + tabelas do checkpointer.
-A deduplicação por `idMessage` fica em memória no gateway (sem banco).
+`users` (idioma ativo, `/voz`), `learners` (perfil e modo pendente por usuário e idioma), `review_cards`, `missions`, `chat_messages` (Alembic).
+As tabelas `checkpoints*` do antigo LangGraph não são mais usadas e podem ser apagadas.
+A deduplicação por id da mensagem (`wamid`) fica em memória no gateway (sem banco).
 
 ## 6. Decisões
 Ver `docs/decisions/`.
 
 ## 7. Riscos conhecidos
-- Banimento do número do bot (canal não oficial) → chip secundário, volume baixo, só allowlist.
-- Plano grátis da Green API: 3 chats → allowlist com o seu número.
-- Webhook reenviado → dedup por idMessage (memória; um restart pode reprocessar).
+- Janela de 24h da Meta: texto livre só até 24h depois da última mensagem do aluno; depois, só template aprovado. O conteúdo proativo gerado fora da janela é descartado (ver `deliver_proactive`).
+- Número de teste da Meta aceita no máximo 5 destinatários verificados → allowlist com o seu número.
+- Webhook reenviado → dedup por `wamid` (memória; um restart pode reprocessar).
 - `BackgroundTasks` perde a resposta se o processo reiniciar no meio.

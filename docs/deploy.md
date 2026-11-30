@@ -5,7 +5,7 @@
 **No ar:** https://sotaque-agent-api.fastapicloud.dev (app `sotaque-agent-api` no FastAPI Cloud, banco no Neon, branch `production`).
 **Gateways disponíveis:**
 - `services/telegram-gateway`: usa a Bot API oficial do Telegram (grátis, zero risco de ban, sem segundo chip). Permite testar direto do PC com `poll_local.py` ou publicar no FastAPI Cloud via webhook.
-- `services/whatsapp-gateway`: usa a Green API (requer chip secundário e conta na Green API).
+- `services/whatsapp-gateway`: usa a WhatsApp Cloud API oficial da Meta (requer app na Meta for Developers e um número; o número de teste da Meta serve).
 
 Sem um gateway publicado e `GATEWAY_URL` configurado no `agent-api`, não há missão diária nem lembretes proativos.
 
@@ -13,25 +13,27 @@ Sem um gateway publicado e `GATEWAY_URL` configurado no `agent-api`, não há mi
 
 | Verificado | Como |
 |---|---|
-| 158 testes do agent-api e 17 do gateway, `mypy --strict`, `ruff` (agent-api também no Python 3.12) | `uv run pytest` em cada serviço |
+| Testes do agent-api e do gateway, `mypy --strict`, `ruff` (agent-api também no Python 3.12) | `uv run pytest` em cada serviço |
 | Migração Alembic no **Postgres do Neon** (PostgreSQL 18) | `alembic upgrade head` com a conexão direta |
 | App sobe com `fastapi run` (entrypoint com layout `src/`) e foi **publicado** no FastAPI Cloud | `fastapi deploy` |
 | **LLMs reais pelo AI Gateway**: onboarding, correção estruturada (`claude-haiku-5.5`), conversa (`gpt-6-luna`) | Conversa de ponta a ponta contra o app publicado |
 | **Voz real**: TTS `openai/tts-1` devolve **OGG/Opus** (contêiner `OggS` + `OpusHead`, sem ffmpeg) e STT transcreve OGG | Ida e volta TTS → STT, e `/audio` no app publicado |
 | **Busca na web** (`perplexity/sonar`): `/criadores` devolve criadores com links | Chamada real; o gateway não devolve as fontes separadas, então o código pede as URLs no texto e descarta links que dão 404 |
 | Fluxo pela API HTTP: idioma, alfabeto com imagens, revisão, quiz, `/sair`, `/nivel`, `/lembretes`, `/prova`, `/anki`, progresso | 20 checks ponta a ponta com estado no Postgres |
-| Contrato gateway ↔ agent-api rodando os dois serviços | Gateway real + agent-api real + uma Green API falsa |
+| Contrato gateway ↔ agent-api rodando os dois serviços | Gateway real + agent-api real + uma API da Meta falsa (histórico: validado com a Green API antes da migração) |
 
 ### Correções que a validação real forçou
 - O AI Gateway **não** tem `/v1/audio/speech` nem `/v1/audio/transcriptions` (404). A voz usa `/v4/ai/speech-model` e `/v4/ai/transcription-model`, com JSON e áudio em base64 (não multipart). O código foi reescrito (`audio/gateway.py`) e coberto por testes.
 - O STT padrão passou a ser `openai/gpt-transcribe` (a documentação da Vercel o recomenda no lugar do Whisper).
 - O onboarding terminava sem explicar os comandos (`onboarding-v5`).
 
-## O que ainda só dá para validar com a Green API
+## O que ainda só dá para validar com a Meta (após a migração, nada disto foi testado contra a Meta real)
 
 | Pendência | Quando você descobre |
 |---|---|
-| Formato do token do webhook (`Authorization: Bearer`) | Primeira mensagem real |
+| Handshake do webhook (`hub.verify_token`) e assinatura `X-Hub-Signature-256` | Ao cadastrar a URL no painel |
+| Template aprovado e fallback da janela de 24h (erro 131047) | Missão/lembrete depois de 24h sem falar com o bot |
+| Versão da Graph API (`META_GRAPH_VERSION`, padrão `v23.0`) | Se a Meta recusar, confira a versão atual no painel |
 | A nota de voz OGG/Opus aparece como **bolha de voz** | `/voz on` e conversar |
 | Imagens com legenda e `.apkg` via `sendFileByUpload` | `/alfabeto` e `/anki` |
 | Qualidade das respostas em chinês e árabe | Conversar e pedir a um falante para conferir |
@@ -41,7 +43,8 @@ Sem um gateway publicado e `GATEWAY_URL` configurado no `agent-api`, não há mi
 ### 1. Contas (você)
 - **Neon** (ou Supabase): crie um projeto e copie a connection string **direta** (não a "pooled"), com `sslmode=require`.
 - **Vercel AI Gateway**: crie a chave (`AI_GATEWAY_API_KEY`).
-- **Green API**: crie a instância (plano Developer) e escaneie o QR com o **chip secundário**.
+- **Meta for Developers**: crie um app do tipo Business, adicione o produto WhatsApp e, em *API Setup*, copie o `Phone number ID` e gere um token permanente (usuário do sistema). O número de teste da Meta aceita até 5 destinatários, que você verifica no próprio painel. Em *App settings > Basic*, copie o `App Secret`.
+- **Template** (WhatsApp Manager > Message templates): crie `estudo_lembrete`, categoria *Utility*, idioma `pt_BR`, sem variáveis, ex.: "Oi! Hora de estudar 📚 Mande /missao ou /revisar para começar." Precisa de aprovação.
 - Um segredo longo para `INTERNAL_API_KEY` (ex.: `openssl rand -hex 32`). É o mesmo nos dois serviços.
 
 ### 2. Banco
@@ -76,12 +79,11 @@ uv run fastapi cloud env set INTERNAL_API_KEY "..." --secret
 
 cd ../whatsapp-gateway
 uv run fastapi deploy
-uv run fastapi cloud env set GREEN_API_URL "https://<id>.api.greenapi.com"
-uv run fastapi cloud env set GREEN_API_MEDIA_URL "https://<id>.media.greenapi.com"
-uv run fastapi cloud env set GREEN_API_INSTANCE_ID "..."
-uv run fastapi cloud env set GREEN_API_TOKEN "..." --secret
-uv run fastapi cloud env set GREEN_WEBHOOK_TOKEN "..." --secret
-uv run fastapi cloud env set ALLOWED_CHAT_IDS "5511999999999@c.us"   # o SEU número, com DDI
+uv run fastapi cloud env set META_ACCESS_TOKEN "..." --secret
+uv run fastapi cloud env set META_PHONE_NUMBER_ID "..."
+uv run fastapi cloud env set META_APP_SECRET "..." --secret
+uv run fastapi cloud env set META_VERIFY_TOKEN "..." --secret   # você inventa
+uv run fastapi cloud env set ALLOWED_NUMBERS "5511999999999"   # o SEU número, com DDI, só dígitos
 uv run fastapi cloud env set AGENT_API_URL "https://<agent-api>.fastapicloud.dev"
 uv run fastapi cloud env set INTERNAL_API_KEY "..." --secret
 ```
@@ -104,8 +106,8 @@ Depois registre o webhook no Telegram (substituindo `<TOKEN>`, `<GATEWAY>` e `<S
 `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<GATEWAY>/webhooks/telegram&secret_token=<SECRET>`
 E defina `GATEWAY_URL=https://<GATEWAY>` no `agent-api` para habilitar `/missao` e `/lembretes`.
 
-### 5. Green API
-No console da instância: webhook URL `https://<gateway>/webhooks/green-api`, `webhookUrlToken` igual a `GREEN_WEBHOOK_TOKEN`, e ligue só as notificações de mensagem recebida. Se o gateway responder 401 aos webhooks, confira no log como o token chega (PLAN.md §15).
+### 5. Webhook da Meta
+No app, *WhatsApp > Configuration*: *Callback URL* `https://<gateway>/webhooks/whatsapp`, *Verify token* igual a `META_VERIFY_TOKEN`, e assine o campo `messages`. Se o gateway responder 403 no handshake, o verify token não confere; 401 nos POSTs significa que o `META_APP_SECRET` está errado.
 
 ### 6. Crons (GitHub)
 Secrets do repositório: `AGENT_API_URL` e `INTERNAL_API_KEY`. Teste na hora:
@@ -122,7 +124,7 @@ gh workflow run daily-mission.yml
 5. Em chinês ou árabe: `/alfabeto` (imagens chegam?).
 
 ## Cuidados
-- **Número do bot:** use o chip secundário e `ALLOWED_CHAT_IDS` só com você. Os lembretes vêm ligados (09h e 19h); `/lembretes off` desliga.
+- **Número do bot:** deixe `ALLOWED_NUMBERS` só com você. Os lembretes vêm ligados (09h e 19h); `/lembretes off` desliga.
 - **Neon pooled:** a connection string "pooled" passa por um pgbouncer; prefira a direta para evitar problemas com prepared statements.
 - **Perda de resposta:** o gateway processa em `BackgroundTasks`; se o processo reiniciar no meio de um turno, a resposta daquele turno pode se perder (aceitável no MVP).
-- **Várias instâncias:** o lock por usuário e a deduplicação são em memória. Com mais de uma instância, mover para o Postgres.
+- **Várias instâncias:** o lock por usuário e a deduplicação são em memória. O histórico de conversa e o modo pendente já ficam no Postgres. Com mais de uma instância, mover para o Postgres.

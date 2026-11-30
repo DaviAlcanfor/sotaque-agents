@@ -29,7 +29,7 @@ Comando `/alfabeto` (só faz sentido em idiomas `DIFFERENT`; nos outros o bot ex
 | Prática | Reaproveita os **cartões Leitner** (`category="alphabet"`, campo `symbol`); correção **determinística** | Uma só mecânica de revisão; sem custo de LLM |
 | Progresso do aluno | `alphabet_learned` no perfil (por idioma) | O mesmo aluno pode estar no meio do árabe e do chinês |
 | Entrega | `AgentReply.images` (PNG base64 + legenda); o gateway envia com `sendFileByUpload` antes do texto | Contrato continua agnóstico de canal |
-| Checkpoint | O grafo guarda só **os símbolos** a mostrar; as imagens são montadas depois, em `run_turn` | Evita gravar PNGs a cada turno no Postgres |
+| Estado | O `Outcome` guarda só **os símbolos** a mostrar; as imagens são montadas depois, em `run_turn` | Evita gravar PNGs a cada turno no Postgres |
 
 ## Fora do escopo (próximos passos)
 - Reconhecer escrita à mão (aluno manda foto do que desenhou).

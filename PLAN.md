@@ -1,5 +1,7 @@
 # Idioma em Contexto: plano de execução inicial (WhatsApp via Green API)
 
+> **Histórico.** Este plano descreve a primeira versão (Green API + LangGraph). Hoje o projeto usa Pydantic AI ([0007](docs/decisions/0007-pydantic-ai.md)) e a Cloud API da Meta ([0008](docs/decisions/0008-whatsapp-cloud-api.md)); o estado atual está em [ARCHITECTURE.md](ARCHITECTURE.md).
+
 > Versão: 0.1 · Data: 20/11/2026 · Escopo: uso pessoal (1 aluno), inglês para brasileiros, A1–A2
 >
 > **Atualização:** o escopo passou a ser multi-idioma (francês, chinês, árabe e inglês). Este plano continua valendo para fases, infraestrutura e decisões; o que mudou está em [docs/decisions/0004-multi-language.md](docs/decisions/0004-multi-language.md). Os trechos de código abaixo mostram a versão só-inglês.

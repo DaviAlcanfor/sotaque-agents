@@ -23,7 +23,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?logo=langchain&logoColor=white)](https://langchain-ai.github.io/langgraph/)
+[![Pydantic AI](https://img.shields.io/badge/Pydantic_AI-E92063?logo=pydantic&logoColor=white)](https://ai.pydantic.dev/)
 [![Postgres](https://img.shields.io/badge/Postgres-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![mypy: strict](https://img.shields.io/badge/mypy-strict-2A6DB2)](https://mypy-lang.org/)
 [![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)](https://docs.astral.sh/ruff/)
@@ -132,24 +132,24 @@ O núcleo pedagógico fica isolado no `agent-api`; cada canal de mensagem é ape
 ```text
  Telegram (Bot API) ──► telegram-gateway ──┐
                                            ├──HTTP──► agent-api ──► Postgres
- WhatsApp (Green)  ──► whatsapp-gateway  ──┘          • LangGraph    • checkpoints
+ WhatsApp (Meta)   ──► whatsapp-gateway  ──┘          • Pydantic AI  • histórico
                                                       • STT / TTS    • perfis e cartões
                                                       • AI Gateway   • missões
 ```
 
-- **`agent-api`**: grafo [LangGraph](https://langchain-ai.github.io/langgraph/) com roteamento determinístico, memória por `(usuário, idioma)` e integração com STT/TTS/LLM.
+- **`agent-api`**: tutor [Pydantic AI](https://ai.pydantic.dev/) com roteamento determinístico, memória por `(usuário, idioma)` e integração com STT/TTS/LLM.
 - **`telegram-gateway`**: usa a Bot API oficial do Telegram (suporta polling local para testes e webhook em produção).
-- **`whatsapp-gateway`**: integra com a Green API (allowlist, deduplicação por `idMessage` e formatação WhatsApp).
+- **`whatsapp-gateway`**: integra com a WhatsApp Cloud API da Meta (assinatura do webhook, allowlist, deduplicação por `wamid` e formatação WhatsApp).
 
 ### Stack
 
 | Camada | Tecnologia |
 |---|---|
 | API | FastAPI, Pydantic v2 |
-| Orquestração | LangGraph + checkpointer Postgres |
+| Orquestração | Pydantic AI + histórico e estado em Postgres |
 | LLM, STT e TTS | [Vercel AI Gateway](https://vercel.com/ai-gateway) (`openai/gpt-6-luna`, `anthropic/claude-haiku-5.5`) |
 | Banco | Postgres (Neon/Supabase), SQLAlchemy 2.0 async, Alembic |
-| Canais | Telegram Bot API (oficial) e WhatsApp via [Green API](https://green-api.com/) |
+| Canais | Telegram Bot API (oficial) e WhatsApp via [Cloud API oficial da Meta](https://developers.facebook.com/docs/whatsapp/cloud-api) |
 | Qualidade | `uv`, `mypy --strict`, `ruff`, `pytest` |
 | Deploy | FastAPI Cloud, cron via GitHub Actions |
 
@@ -162,7 +162,7 @@ O núcleo pedagógico fica isolado no `agent-api`; cada canal de mensagem é ape
 - [uv](https://docs.astral.sh/uv/) e Python 3.12+
 - Um banco Postgres (plano grátis do Neon ou Supabase) e uma chave do Vercel AI Gateway
 - **Para testar no Telegram (recomendado para começar):** token de bot do `@BotFather`
-- **Para rodar no WhatsApp:** instância da Green API com um **chip secundário**
+- **Para rodar no WhatsApp:** app na Meta for Developers (o número de teste da Meta serve)
 
 ### 1. Subir o `agent-api`
 
@@ -187,11 +187,11 @@ uv sync
 uv run python poll_local.py
 ```
 
-#### Opção B: WhatsApp (Green API)
+#### Opção B: WhatsApp (Cloud API da Meta)
 
 ```bash
 cd services/whatsapp-gateway
-# preencha as variáveis GREEN_API_* no .env
+# preencha as variáveis META_* no .env
 uv sync
 uv run fastapi dev --port 8001
 ```
@@ -204,7 +204,7 @@ Veja todos os campos em [`.env.example`](.env.example):
 |---|---|
 | `agent-api` | `AI_GATEWAY_API_KEY`, `DATABASE_URL`, `INTERNAL_API_KEY`, `GATEWAY_URL` |
 | `telegram-gateway` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ALLOWED_CHAT_IDS`, `AGENT_API_URL`, `INTERNAL_API_KEY` |
-| `whatsapp-gateway` | `GREEN_API_URL`, `GREEN_API_MEDIA_URL`, `GREEN_API_INSTANCE_ID`, `GREEN_API_TOKEN`, `GREEN_WEBHOOK_TOKEN`, `ALLOWED_CHAT_IDS`, `AGENT_API_URL`, `INTERNAL_API_KEY` |
+| `whatsapp-gateway` | `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `ALLOWED_NUMBERS`, `AGENT_API_URL`, `INTERNAL_API_KEY` |
 
 Os nomes dos modelos também são configuráveis (`MODEL_CONVERSATION`, `MODEL_STRUCTURED`, `MODEL_STT`, `MODEL_TTS`): trocar de modelo não exige alterar código.
 
@@ -228,7 +228,7 @@ Guia completo em [docs/deploy.md](docs/deploy.md):
 
 1. Em cada serviço que for publicar: `uv run fastapi run` e depois `uv run fastapi deploy`.
 2. Configure as variáveis de ambiente no FastAPI Cloud (`uv run fastapi cloud env set ...`).
-3. Registre o webhook no canal escolhido (Telegram via `setWebhook` ou console da Green API).
+3. Registre o webhook no canal escolhido (Telegram via `setWebhook` ou painel da Meta em *WhatsApp > Configuration*).
 4. Configure os secrets `AGENT_API_URL` e `INTERNAL_API_KEY` no GitHub para os crons ([`daily-mission.yml`](.github/workflows/daily-mission.yml) e [`study-reminders.yml`](.github/workflows/study-reminders.yml)).
 5. Defina `GATEWAY_URL` no `agent-api` apontando para o gateway publicado (para mensagens proativas).
 
@@ -237,9 +237,9 @@ Guia completo em [docs/deploy.md](docs/deploy.md):
 ## 🔒 Segurança e limites
 
 - **Autenticação:** rotas internas exigem `X-Internal-Key`; webhooks validam o token do canal.
-- **Allowlist:** os gateways só respondem (e só entregam `/outbound`) para IDs autorizados em `ALLOWED_CHAT_IDS`.
+- **Allowlist:** os gateways só respondem (e só entregam `/outbound`) para IDs autorizados em `ALLOWED_CHAT_IDS` (Telegram) ou `ALLOWED_NUMBERS` (WhatsApp).
 - **Logs limpos:** tokens, `chatId` completo e áudio nunca vão para o log.
-- **Canal do WhatsApp (Green API):** não é oficial, então há risco de banimento se usado no número principal; prefira Telegram para testes ou um chip secundário no WhatsApp.
+- **Canal do WhatsApp (Meta):** texto livre só dentro de 24h da última mensagem do aluno; fora disso, só template aprovado (missão e lembretes caem no template). Detalhes em [docs/decisions/0008-whatsapp-cloud-api.md](docs/decisions/0008-whatsapp-cloud-api.md).
 - **Qualidade por idioma:** respostas dependem do modelo; chinês e árabe merecem revisão de um falante.
 
 ---
@@ -267,13 +267,13 @@ Guia completo em [docs/deploy.md](docs/deploy.md):
 | Documento | Conteúdo |
 |---|---|
 | [PLAN.md](PLAN.md) | Plano de execução original (escopo inicial: inglês) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Serviços, contratos HTTP e grafo |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Serviços, contratos HTTP e tutor |
 | [AGENTS.md](AGENTS.md) | Regras para agentes de código |
 | [CODE_STYLE.md](CODE_STYLE.md) | Padrões de código e tipagem |
 | [docs/features.md](docs/features.md) | Especificação de cada funcionalidade |
 | [docs/prompts.md](docs/prompts.md) | Catálogo e versões dos prompts |
 | [docs/memorization.md](docs/memorization.md) | Técnicas de memorização usadas (e as que ficaram de fora) |
-| [docs/decisions/](docs/decisions/) | ADRs (Green API, dois serviços, modelos, multi-idioma, alfabeto, hábito/quiz/provas) |
+| [docs/decisions/](docs/decisions/) | ADRs (Green API [substituída], Pydantic AI, Meta, dois serviços, modelos, multi-idioma, alfabeto, hábito/quiz/provas) |
 
 ---
 
