@@ -1,8 +1,7 @@
 from typing import Final, get_args
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langgraph.runtime import Runtime
 from pydantic import BaseModel, Field
+from pydantic_ai import Agent
 
 from agent_api.domain.exams import (
     DEFAULT_SECTION,
@@ -10,9 +9,10 @@ from agent_api.domain.exams import (
     SECTION_ALIASES,
     ExamSection,
 )
-from agent_api.graph.state import CLEAR_PENDING, ExamPending, TutorContext, TutorState
-from agent_api.llm.factory import build_chat_model
+from agent_api.domain.pending import ExamPending, Pending
+from agent_api.llm.factory import LlmCall, run_agent
 from agent_api.prompts.exam import build_exam_grade_prompt, build_exam_task_prompt
+from agent_api.tutor.turn import Outcome, Turn
 
 NO_EXAM: Final = "Primeiro escolha uma prova com /prova (ex.: /prova delf)."
 SECTION_NAMES: Final = {
@@ -40,8 +40,8 @@ class ExamFeedback(BaseModel):
     improved_version: str
 
 
-def _reply(text: str, **extra: object) -> dict[str, object]:
-    return {"messages": [AIMessage(text)], "reply": text, **CLEAR_PENDING, **extra}
+task_agent = Agent(output_type=ExamTask, name="exam-task")
+feedback_agent = Agent(output_type=ExamFeedback, name="exam-feedback")
 
 
 def _format_task(task: ExamTask) -> str:
@@ -64,38 +64,32 @@ def _format_feedback(feedback: ExamFeedback) -> str:
     return "\n\n".join(lines)
 
 
-async def exam_node(state: TutorState, runtime: Runtime[TutorContext]) -> dict[str, object]:
-    learner = state["learner"]
+async def handle_exam(turn: Turn) -> Outcome:
+    learner = turn.learner
     exam = EXAMS.get(learner.exam) if learner.exam else None
-    pending = state.get("pending_exam")
+    pending = turn.pending.exam
 
-    if pending is not None and state.get("command") != "exam":  # a mensagem é a resposta
+    if pending is not None and turn.command != "exam":  # a mensagem é a resposta
         if exam is None:
-            return _reply(NO_EXAM)
-        section: ExamSection = pending["section"]  # type: ignore[assignment]  # só gravamos seções válidas
-        llm = build_chat_model("structured").with_structured_output(ExamFeedback)
-        feedback = await llm.ainvoke(
-            [
-                SystemMessage(build_exam_grade_prompt(learner, exam, section)),
-                HumanMessage(
-                    f"Task:\n{pending['task']}\n\nLearner answer:\n{state['messages'][-1].text}"
-                ),
-            ]
+            return Outcome(reply=NO_EXAM)
+        section: ExamSection = pending.section  # type: ignore[assignment]  # só gravamos seções válidas
+        call = LlmCall(
+            "structured",
+            f"Task:\n{pending.task}\n\nLearner answer:\n{turn.text}",
+            instructions=build_exam_grade_prompt(learner, exam, section),
         )
-        assert isinstance(feedback, ExamFeedback)
-        return _reply(_format_feedback(feedback))
+        return Outcome(reply=_format_feedback(await run_agent(feedback_agent, call, turn.usage)))
 
     if exam is None:
-        return _reply(NO_EXAM)
-    argument = state.get("command_arg", "").strip().lower()
+        return Outcome(reply=NO_EXAM)
+    argument = turn.command_arg.strip().lower()
     chosen = SECTION_ALIASES.get(argument) if argument else DEFAULT_SECTION
     if chosen is None:
-        return _reply("Escolha: /simulado escrita, fala, leitura ou vocabulario.")
+        return Outcome(reply="Escolha: /simulado escrita, fala, leitura ou vocabulario.")
 
-    llm = build_chat_model("structured").with_structured_output(ExamTask)
-    task = await llm.ainvoke([SystemMessage(build_exam_task_prompt(learner, exam, chosen))])
-    assert isinstance(task, ExamTask)
+    task_call = LlmCall("structured", build_exam_task_prompt(learner, exam, chosen))
+    task = await run_agent(task_agent, task_call, turn.usage)
     assert chosen in get_args(ExamSection)
     shown = _format_task(task)
     text = f"📝 *{exam.name} · {SECTION_NAMES[chosen]}*\n{task.instructions_pt}\n\n{shown}\n\n(/sair para cancelar)"
-    return _reply(text, pending_exam=ExamPending(section=chosen, task=shown))
+    return Outcome(reply=text, pending=Pending(exam=ExamPending(section=chosen, task=shown)))

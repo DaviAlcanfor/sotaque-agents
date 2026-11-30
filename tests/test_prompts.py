@@ -1,6 +1,5 @@
 import pytest
 
-from agent_api.api.turn import thread_id
 from agent_api.domain.languages import LANGUAGES, Language, resolve_language
 from agent_api.domain.models import CorrectionResult, LearnerProfile
 from agent_api.prompts.correction import build_correction_prompt
@@ -41,7 +40,3 @@ def test_chinese_and_arabic_require_romanization() -> None:
 )
 def test_resolve_language(text: str, expected: Language | None) -> None:
     assert resolve_language(text) == expected
-
-
-def test_each_language_has_its_own_thread() -> None:
-    assert thread_id("u1", Language.FR) != thread_id("u1", Language.ZH)

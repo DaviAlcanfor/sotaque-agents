@@ -5,7 +5,7 @@ import httpx
 from agent_api.db.repository import SqlLearnerRepository
 from agent_api.domain.languages import Language
 from agent_api.domain.models import Mission
-from agent_api.graph.nodes.review import Verdict  # noqa: F401  (garante o schema registrado)
+from agent_api.tutor.handlers.review import Verdict  # noqa: F401  (garante o schema registrado)
 from conftest import HEADERS
 from test_conversations_api import _card, _onboarded, _say
 

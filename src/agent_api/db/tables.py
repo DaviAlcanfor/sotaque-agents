@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -33,6 +33,7 @@ class LearnerRow(Base):
     last_mission_date: Mapped[date | None] = mapped_column(default=None)
     alphabet_learned: Mapped[int] = mapped_column(default=0)
     exam: Mapped[str | None] = mapped_column(String(8), default=None)
+    pending: Mapped[dict[str, object] | None] = mapped_column(JSON, default=None)
 
 
 class ReviewCardRow(Base):
@@ -62,3 +63,15 @@ class MissionRow(Base):
     hint_pt: Mapped[str]
     target_words: Mapped[str] = mapped_column(default="")  # CSV simples no MVP
     answered: Mapped[bool] = mapped_column(default=False)
+
+
+class ChatMessageRow(Base):
+    """Histórico da conversa por (usuário, idioma): trocar de idioma não mistura o contexto."""
+
+    __tablename__ = "chat_messages"
+    __table_args__ = (Index("ix_chat_messages_user_language", "user_id", "language"),)
+    message_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"))
+    language: Mapped[str] = mapped_column(String(2))
+    role: Mapped[str] = mapped_column(String(10))
+    text: Mapped[str]

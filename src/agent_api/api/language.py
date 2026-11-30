@@ -24,7 +24,7 @@ async def _activate(repository: LearnerRepository, user_id: str, language: Langu
 async def handle_language(
     user_id: str, text: str, repository: LearnerRepository
 ) -> AgentReply | None:
-    """Escolha e troca de idioma, resolvidas sem LLM. None = siga para o grafo normalmente."""
+    """Escolha e troca de idioma, resolvidas sem LLM. None = siga para o tutor normalmente."""
     stripped = text.strip()
     is_command = stripped.lower().split(maxsplit=1)[:1] == [LANGUAGE_COMMAND]
     active = await repository.get_active_language(user_id)

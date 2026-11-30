@@ -18,7 +18,7 @@ from agent_api.schemas.conversation import AgentReply, ReplyFile
 logger = logging.getLogger("agent_api.commands")
 
 # /voz e /progresso são do gateway; qualquer "/algo" que não esteja aqui ganha a ajuda.
-GRAPH_COMMANDS: Final = {"/revisar", "/missao", "/alfabeto", "/quiz", "/simulado", "/sair"}
+TUTOR_COMMANDS: Final = {"/revisar", "/missao", "/alfabeto", "/quiz", "/simulado", "/sair"}
 LOCAL_COMMANDS: Final = {"/nivel", "/lembretes", "/prova", "/criadores", "/anki"}
 APKG_MIME: Final = "application/octet-stream"
 MAX_ANSWER_CHARS: Final = 1800
@@ -153,13 +153,13 @@ async def _anki(user_id: str, language: Language, deps: TurnDeps) -> AgentReply:
 
 
 async def handle_local_command(user_id: str, text: str, deps: TurnDeps) -> AgentReply | None:
-    """Comandos resolvidos sem o grafo. None = segue para o grafo (ou já foi tratado antes)."""
+    """Comandos resolvidos sem o tutor. None = segue para o tutor (ou já foi tratado antes)."""
     stripped = text.strip()
     if not stripped.startswith("/"):
         return None
     head, _, arg = stripped.partition(" ")
     head, arg = head.lower(), arg.strip()
-    if head in GRAPH_COMMANDS | {"/idioma"}:  # /idioma é tratado em api/language.py
+    if head in TUTOR_COMMANDS | {"/idioma"}:  # /idioma é tratado em api/language.py
         return None
     if head == "/lembretes":
         return await _reminders(user_id, arg, deps)

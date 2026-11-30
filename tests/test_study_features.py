@@ -16,10 +16,10 @@ from agent_api.domain.exams import below_recommended, exams_for
 from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel
 from agent_api.domain.quiz import build_question
-from agent_api.graph.nodes.exam import ExamFeedback, ExamTask
-from agent_api.graph.nodes.memory import Mnemonic
-from agent_api.graph.nodes.quiz import QUIZ_LENGTH
 from agent_api.search.web import SonarSearch
+from agent_api.tutor.handlers.exam import ExamFeedback, ExamTask
+from agent_api.tutor.handlers.memory import Mnemonic
+from agent_api.tutor.handlers.quiz import QUIZ_LENGTH
 from conftest import FakeSearch
 from test_conversations_api import _card, _onboarded, _say
 
@@ -126,7 +126,7 @@ async def test_third_lapse_adds_a_mnemonic_but_first_does_not(
     repo: SqlLearnerRepository,
     llm_script: dict,  # type: ignore[type-arg]
 ) -> None:
-    from agent_api.graph.nodes.review import Verdict
+    from agent_api.tutor.handlers.review import Verdict
 
     await _onboarded(repo, FR)
     await repo.add_cards([_card(FR, "f", "je suis allé", lapses=2), _card(FR, "g", "j'ai mangé")])

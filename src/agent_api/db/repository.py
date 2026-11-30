@@ -5,7 +5,7 @@ from typing import Protocol
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agent_api.db.tables import LearnerRow, MissionRow, ReviewCardRow, UserRow
+from agent_api.db.tables import ChatMessageRow, LearnerRow, MissionRow, ReviewCardRow, UserRow
 from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel, Interest
 from agent_api.domain.models import (
@@ -15,6 +15,7 @@ from agent_api.domain.models import (
     ReviewCard,
     UserPrefs,
 )
+from agent_api.domain.pending import ChatLine, Pending
 
 
 class LearnerRepository(Protocol):
@@ -40,6 +41,12 @@ class LearnerRepository(Protocol):
         self, user_id: str, language: Language, day: date, mission: Mission
     ) -> None: ...
     async def complete_open_mission(self, user_id: str, language: Language, day: date) -> bool: ...
+    async def get_pending(self, user_id: str, language: Language) -> Pending: ...
+    async def set_pending(self, user_id: str, language: Language, pending: Pending) -> None: ...
+    async def recent_chat(self, user_id: str, language: Language, limit: int) -> list[ChatLine]: ...
+    async def add_chat(
+        self, user_id: str, language: Language, lines: Sequence[ChatLine]
+    ) -> None: ...
 
 
 def _csv(items: Sequence[str]) -> str:
@@ -303,3 +310,36 @@ class SqlLearnerRepository:
             row.answered = True
             await session.commit()
             return True
+
+    async def get_pending(self, user_id: str, language: Language) -> Pending:
+        async with self._sessions() as session:
+            row = await session.get(LearnerRow, (user_id, language.value))
+            return Pending.model_validate(row.pending) if row and row.pending else Pending()
+
+    async def set_pending(self, user_id: str, language: Language, pending: Pending) -> None:
+        async with self._sessions() as session:
+            row = await session.get(LearnerRow, (user_id, language.value))
+            if row is None:
+                raise ValueError("set_pending exige o perfil criado")
+            row.pending = pending.model_dump(mode="json")
+            await session.commit()
+
+    async def recent_chat(self, user_id: str, language: Language, limit: int) -> list[ChatLine]:
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(ChatMessageRow)
+                .where(ChatMessageRow.user_id == user_id, ChatMessageRow.language == language.value)
+                .order_by(ChatMessageRow.message_id.desc())
+                .limit(limit)
+            )
+            return [ChatLine(role=r.role, text=r.text) for r in reversed(list(rows))]
+
+    async def add_chat(self, user_id: str, language: Language, lines: Sequence[ChatLine]) -> None:
+        async with self._sessions() as session:
+            session.add_all(
+                ChatMessageRow(
+                    user_id=user_id, language=language.value, role=line.role, text=line.text
+                )
+                for line in lines
+            )
+            await session.commit()

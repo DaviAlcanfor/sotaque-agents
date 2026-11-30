@@ -6,47 +6,40 @@ os.environ.setdefault("INTERNAL_API_KEY", "internal-test")
 os.environ.setdefault("GATEWAY_URL", "https://gateway.test")
 
 from collections.abc import AsyncIterator  # noqa: E402
-from typing import Any  # noqa: E402
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
-from langchain_core.messages import AIMessage  # noqa: E402
-from langgraph.checkpoint.memory import MemorySaver  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
+from pydantic_ai import models  # noqa: E402
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart  # noqa: E402
+from pydantic_ai.models.function import AgentInfo, FunctionModel  # noqa: E402
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from agent_api.api import deps  # noqa: E402
 from agent_api.db.repository import SqlLearnerRepository  # noqa: E402
 from agent_api.db.tables import Base  # noqa: E402
-from agent_api.graph.builder import build_graph  # noqa: E402
 from agent_api.main import app
 from agent_api.search.web import SearchAnswer  # noqa: E402
+
+models.ALLOW_MODEL_REQUESTS = False  # nenhum teste fala com um provedor de verdade
 
 HEADERS = {"X-Internal-Key": "internal-test"}
 
 
-class FakeLLM:
-    """Substitui o ChatOpenAI: devolve objetos prontos por schema e texto fixo na conversa."""
+def fake_model(script: dict[type[BaseModel], BaseModel], text: str) -> FunctionModel:
+    """Substitui o modelo real: saída estruturada pronta por schema e texto fixo na conversa."""
 
-    def __init__(
-        self,
-        structured: dict[type[BaseModel], BaseModel],
-        text: str,
-        schema: type[BaseModel] | None = None,
-    ) -> None:
-        self._structured = structured
-        self._text = text
-        self._schema = schema
+    def respond(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if not info.output_tools:
+            return ModelResponse(parts=[TextPart(text)])
+        tool = info.output_tools[0]
+        by_name = {schema.__name__: value for schema, value in script.items()}
+        value = by_name[str(tool.parameters_json_schema["title"])]
+        return ModelResponse(parts=[ToolCallPart(tool.name, value.model_dump(mode="json"))])
 
-    def with_structured_output(self, schema: type[BaseModel]) -> "FakeLLM":
-        return FakeLLM(self._structured, self._text, schema)
-
-    async def ainvoke(self, _messages: Any) -> Any:
-        if self._schema is not None:
-            return self._structured[self._schema]
-        return AIMessage(self._text)
+    return FunctionModel(respond)
 
 
 class FakeTts:
@@ -90,18 +83,8 @@ async def repo() -> AsyncIterator[SqlLearnerRepository]:
 def llm_script(monkeypatch: pytest.MonkeyPatch) -> dict[type[BaseModel], BaseModel]:
     """Dicionário mutável: cada teste registra a saída estruturada que o 'modelo' devolve."""
     script: dict[type[BaseModel], BaseModel] = {}
-    fake = lambda _role: FakeLLM(script, "Nice! What did you do there?")  # noqa: E731
-    modules = (
-        "onboarding",
-        "correction",
-        "conversation",
-        "mission",
-        "review",
-        "exam",
-        "memory",
-    )
-    for module in modules:
-        monkeypatch.setattr(f"agent_api.graph.nodes.{module}.build_chat_model", fake)
+    model = fake_model(script, "Nice! What did you do there?")
+    monkeypatch.setattr("agent_api.llm.factory.build_model", lambda _role: model)
     return script
 
 
@@ -110,8 +93,6 @@ async def client(
     repo: SqlLearnerRepository, llm_script: dict[type[BaseModel], BaseModel], search: FakeSearch
 ) -> AsyncIterator[httpx.AsyncClient]:
     api: FastAPI = app
-    graph = build_graph(MemorySaver())
-    api.dependency_overrides[deps.get_graph] = lambda: graph
     api.dependency_overrides[deps.get_repository] = lambda: repo
     api.dependency_overrides[deps.get_tts] = lambda: FakeTts()
     api.dependency_overrides[deps.get_search] = lambda: search
