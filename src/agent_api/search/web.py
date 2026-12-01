@@ -5,12 +5,15 @@ from typing import Final, Protocol
 
 import httpx
 
-from agent_api.config import get_settings
+from agent_api.domain.models import LearnerProfile
+from agent_api.llm.agents import creators_agent
+from agent_api.prompts.context import prompt_context
 
-SEARCH_TIMEOUT_S: Final = 60
 LINK_CHECK_TIMEOUT_S: Final = 6
 MAX_SOURCES: Final = 6
 DEAD_STATUSES: Final = {404, 410}
+DEFAULT_TOPIC: Final = "my interests"
+
 _URL: Final = re.compile(r"https?://[^\s)\[\]>\"']+")  # '[' corta marcadores colados: url[1]
 _TRAILING: Final = ".,;:!?*"
 
@@ -21,25 +24,33 @@ class SearchAnswer:
     sources: list[str]  # URLs que sustentam a resposta
 
 
-class WebSearch(Protocol):
-    async def ask(self, system: str, question: str) -> SearchAnswer: ...
+class CreatorSearch(Protocol):
+    async def ask(self, learner: LearnerProfile, request: str) -> SearchAnswer: ...
 
 
-def _urls_in(text: str) -> list[str]:
-    return [url.rstrip(_TRAILING) for url in _URL.findall(text)]
+class WebCreatorSearch:
+    """Busca criadores com o agente `prompts/creators.yaml` (capability `WebSearch` do
+    Pydantic AI) e descarta links que não existem mais."""
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._client = client
+
+    async def ask(self, learner: LearnerProfile, request: str) -> SearchAnswer:
+        result = await creators_agent.run(
+            request.strip() or DEFAULT_TOPIC, deps=prompt_context(learner)
+        )
+        text = result.output.strip()
+
+        answer = SearchAnswer(text=text, sources=urls_in(text)[:MAX_SOURCES])
+
+        return await _drop_dead_links(self._client, answer)
 
 
-def _sources(data: dict[str, object], text: str) -> list[str]:
-    """URLs citadas no texto (o gateway não devolve as fontes do Sonar separadas), mais
-    `citations`/`search_results` quando o provedor as enviar."""
-    urls = _urls_in(text)
-    citations = data.get("citations")
-    if isinstance(citations, list):
-        urls += [c for c in citations if isinstance(c, str)]
-    results = data.get("search_results")
-    if isinstance(results, list):
-        urls += [r["url"] for r in results if isinstance(r, dict) and isinstance(r.get("url"), str)]
-    return list(dict.fromkeys(u for u in urls if u.startswith(("http://", "https://"))))
+def urls_in(text: str) -> list[str]:
+    """URLs citadas no texto, sem duplicata e sem a pontuação colada no fim."""
+    urls = [url.rstrip(_TRAILING) for url in _URL.findall(text)]
+
+    return list(dict.fromkeys(urls))
 
 
 async def _is_dead(client: httpx.AsyncClient, url: str) -> bool:
@@ -48,47 +59,18 @@ async def _is_dead(client: httpx.AsyncClient, url: str) -> bool:
         response = await client.get(url, follow_redirects=True, timeout=LINK_CHECK_TIMEOUT_S)
     except httpx.HTTPError:
         return False
+
     return response.status_code in DEAD_STATUSES
 
 
 async def _drop_dead_links(client: httpx.AsyncClient, answer: SearchAnswer) -> SearchAnswer:
-    dead = {
-        url
-        for url, is_dead in zip(
-            answer.sources,
-            await asyncio.gather(*(_is_dead(client, u) for u in answer.sources)),
-            strict=True,
-        )
-        if is_dead
-    }
+    checks = await asyncio.gather(*(_is_dead(client, url) for url in answer.sources))
+    dead = {url for url, is_dead in zip(answer.sources, checks, strict=True) if is_dead}
+
     if not dead:
         return answer
+
     kept_lines = [line for line in answer.text.splitlines() if not any(u in line for u in dead)]
-    return SearchAnswer("\n".join(kept_lines).strip(), [u for u in answer.sources if u not in dead])
+    kept_sources = [url for url in answer.sources if url not in dead]
 
-
-class SonarSearch:
-    """Busca na web pelo AI Gateway (`perplexity/sonar`): mesma chave e endpoint dos outros modelos."""
-
-    def __init__(self, client: httpx.AsyncClient) -> None:
-        self._client = client
-
-    async def ask(self, system: str, question: str) -> SearchAnswer:
-        settings = get_settings()
-        response = await self._client.post(
-            f"{settings.ai_gateway_base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.ai_gateway_api_key.get_secret_value()}"},
-            json={
-                "model": settings.model_search,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": question},
-                ],
-            },
-            timeout=SEARCH_TIMEOUT_S,
-        )
-        response.raise_for_status()
-        data = response.json()
-        text = str(data["choices"][0]["message"]["content"]).strip()
-        answer = SearchAnswer(text=text, sources=_sources(data, text)[:MAX_SOURCES])
-        return await _drop_dead_links(self._client, answer)
+    return SearchAnswer("\n".join(kept_lines).strip(), kept_sources)

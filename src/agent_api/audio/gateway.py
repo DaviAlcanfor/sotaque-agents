@@ -17,6 +17,7 @@ def gateway_url(kind: Kind) -> str:
 
 def gateway_headers(kind: Kind, model: str) -> dict[str, str]:
     api_key = get_settings().ai_gateway_api_key.get_secret_value()
+
     return {
         "Authorization": f"Bearer {api_key}",
         "ai-gateway-protocol-version": PROTOCOL_VERSION,

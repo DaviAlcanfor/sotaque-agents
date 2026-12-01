@@ -185,6 +185,7 @@ def resolve_language(text: str) -> Language | None:
     for language, aliases in _ALIASES.items():
         if needle in aliases:
             return language
+
     return None
 
 
@@ -192,4 +193,5 @@ def language_menu() -> str:
     options = "\n".join(
         f"• {spec.label}  →  /idioma {spec.code.value}" for spec in LANGUAGES.values()
     )
+
     return f"Qual idioma você quer praticar? 🌍\n\n{options}"

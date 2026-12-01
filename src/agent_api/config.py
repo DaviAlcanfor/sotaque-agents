@@ -17,7 +17,6 @@ class Settings(BaseSettings):
     model_structured: str = "anthropic/claude-haiku-5.5"
     model_stt: str = "openai/gpt-transcribe"
     model_tts: str = "openai/tts-1"
-    model_search: str = "perplexity/sonar"  # busca na web (/criadores)
     tts_voice: str = "alloy"
 
     # Preço por 1M de tokens, só para estimar custo nos logs (US$).

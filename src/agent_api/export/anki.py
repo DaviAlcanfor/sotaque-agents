@@ -45,4 +45,5 @@ def build_apkg(language_code: str, language_label: str, cards: Sequence[ReviewCa
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "deck.apkg"
         genanki.Package(deck).write_to_file(str(path))
+
         return path.read_bytes()

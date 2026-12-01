@@ -38,6 +38,7 @@ class GatewayWhisper:
     async def transcribe(self, audio: bytes, filename: str, language: Language) -> str:
         if len(audio) > MAX_AUDIO_BYTES:
             raise AudioTooLargeError("Áudio grande demais")
+
         model = get_settings().model_stt
         media_type = _MEDIA_TYPES.get(PurePath(filename).suffix.lower(), DEFAULT_MEDIA_TYPE)
         response = await self._client.post(
@@ -52,4 +53,5 @@ class GatewayWhisper:
             timeout=STT_TIMEOUT_S,
         )
         response.raise_for_status()
+
         return str(response.json()["text"]).strip()

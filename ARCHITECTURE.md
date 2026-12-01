@@ -29,9 +29,10 @@ Mensagem proativa fora da janela de 24h da Meta cai no template aprovado (`META_
 O gateway mantém uma cópia dos modelos de resposta em `agent_client.py`. Mudou o contrato, mudam os dois.
 
 ## 4. Tutor
-`run_turn → dispatch → route() → onboarding | converse (correção + tutor) | review | mission | alphabet | quiz | exam | cancel`
-O roteamento (`tutor/dispatch.py`) é determinístico e testável sem LLM; cada handler em `tutor/handlers/` recebe um `Turn` e devolve um `Outcome`.
-Chamadas de LLM são agentes Pydantic AI (`output_type` tipado) executados por `llm/factory.py:run_agent`.
+`run_turn → tutor_graph: Route → Onboarding | Correct → Converse | Review | Quiz | Exam | Mission | Alphabet | Cancel`
+O grafo é do pydantic-graph (`tutor/graph.py`; `print(tutor_graph)` gera o Mermaid). Cada nó em `tutor/nodes/` é um `BaseNode` que lê `TutorState` e termina em `End[Outcome]`. `Route` é determinístico e testável sem LLM.
+Os agentes ficam em YAML (`prompts/*.yaml`), carregados com `AgentSpec.from_file` + `Agent.from_spec` em `llm/agents.py`; o `deps` de todos é o `PromptContext`, que preenche os templates `{{variavel}}`. O modelo vem de `Settings` pelo `metadata.role` do YAML (`VercelProvider`).
+`/criadores` usa a capability `WebSearch` do Pydantic AI (busca nativa quando o modelo tem; senão DuckDuckGo).
 O modo de prática pendente (`Pending`: cartão, quiz ou simulado) fica em `learners.pending`; o histórico, em `chat_messages` (janela de 20 falas). Ambos são por (usuário, idioma).
 
 Comandos: `/idioma` é resolvido no agent-api antes do tutor (sem LLM); `/revisar`, `/missao`, `/alfabeto`, `/quiz`, `/simulado` e `/sair` entram no tutor (e têm prioridade sobre um modo pendente, que descartam).

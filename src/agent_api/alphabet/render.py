@@ -45,18 +45,21 @@ def _arabic_forms() -> dict[str, dict[str, str]]:
         if match:
             base = chr(int(match.group(2), 16))
             forms.setdefault(base, {})[match.group(1)] = chr(codepoint)
+
     return forms
 
 
 def arabic_forms_of(letter: str) -> list[str]:
     """Formas que a letra realmente tem (letras que não ligam adiante têm só isolada e final)."""
     available = _arabic_forms().get(letter, {})
+
     return [available[name] for name in ARABIC_FORMS if name in available] or [letter]
 
 
 def _to_png_b64(image: Image.Image, size: tuple[int, int]) -> str:
     buffer = io.BytesIO()
     image.resize(size, Image.Resampling.LANCZOS).save(buffer, format="PNG")
+
     return base64.b64encode(buffer.getvalue()).decode()
 
 
@@ -75,12 +78,14 @@ def _render_arabic(letter: str) -> str:
                 [(left, 20 * scale), (left, height - 20 * scale)], fill=GUIDE, width=2 * scale
             )
         draw.text((left + cell // 2, cell // 2), glyph, font=font, fill=INK, anchor="mm")
+
     return _to_png_b64(image, (width // scale, height // scale))
 
 
 @cache
 def _stroke_data(char: str) -> tuple[list[str], list[list[list[float]]]]:
     raw = json.loads((ASSETS / "strokes" / f"{ord(char):x}.json").read_text(encoding="utf-8"))
+
     return list(raw["strokes"]), list(raw["medians"])
 
 
@@ -100,13 +105,16 @@ def _flatten(path: str, to_screen: "tuple[float, float, float]") -> list[tuple[f
         i += 1
         if command == "Z":
             continue
+
         count = {"M": 1, "L": 1, "Q": 2, "C": 3}[command]
         pts = [(float(tokens[i + 2 * k]), float(tokens[i + 2 * k + 1])) for k in range(count)]
         i += 2 * count
         if command in "ML":
             current = pts[0]
             polygon.append(point(*current))
+
             continue
+
         for step in range(1, CURVE_STEPS + 1):
             t = step / CURVE_STEPS
             if command == "Q":
@@ -131,6 +139,7 @@ def _flatten(path: str, to_screen: "tuple[float, float, float]") -> list[tuple[f
                 )
             polygon.append(point(x, y))
         current = pts[-1]
+
     return polygon
 
 
@@ -171,6 +180,7 @@ def _render_hanzi(char: str) -> str:
             radius = 11 * scale
             draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=BADGE)
             draw.text((cx, cy), str(frame + 1), font=badge_font, fill=BACKGROUND, anchor="mm")
+
     return _to_png_b64(image, (columns * STROKE_CELL, rows * STROKE_CELL))
 
 
@@ -179,6 +189,8 @@ def render_symbol(language: Language, symbol: str) -> str:
     """PNG (base64) do símbolo: formas do árabe ou ordem dos traços do chinês."""
     if language is Language.AR:
         return _render_arabic(symbol)
+
     if language is Language.ZH:
         return _render_hanzi(symbol)
+
     raise ValueError(f"{language.value} não tem trilha de alfabeto")

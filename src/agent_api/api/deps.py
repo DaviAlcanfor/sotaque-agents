@@ -8,7 +8,7 @@ from agent_api.audio.stt import GatewayWhisper, SpeechToText
 from agent_api.audio.tts import GatewayTts, TextToSpeech
 from agent_api.config import get_settings
 from agent_api.db.repository import LearnerRepository
-from agent_api.search.web import SonarSearch, WebSearch
+from agent_api.search.web import CreatorSearch, WebCreatorSearch
 
 
 async def require_internal_key(x_internal_key: Annotated[str, Header()]) -> None:
@@ -19,11 +19,13 @@ async def require_internal_key(x_internal_key: Annotated[str, Header()]) -> None
 
 def get_repository(request: Request) -> LearnerRepository:
     repository: LearnerRepository = request.app.state.repository
+
     return repository
 
 
 def get_http(request: Request) -> httpx.AsyncClient:
     http: httpx.AsyncClient = request.app.state.http
+
     return http
 
 
@@ -35,15 +37,15 @@ def get_tts(http: Annotated[httpx.AsyncClient, Depends(get_http)]) -> TextToSpee
     return GatewayTts(http)
 
 
-def get_search(http: Annotated[httpx.AsyncClient, Depends(get_http)]) -> WebSearch:
-    return SonarSearch(http)
+def get_search(http: Annotated[httpx.AsyncClient, Depends(get_http)]) -> CreatorSearch:
+    return WebCreatorSearch(http)
 
 
 RepositoryDep = Annotated[LearnerRepository, Depends(get_repository)]
 HttpDep = Annotated[httpx.AsyncClient, Depends(get_http)]
 SttDep = Annotated[SpeechToText, Depends(get_stt)]
 TtsDep = Annotated[TextToSpeech, Depends(get_tts)]
-SearchDep = Annotated[WebSearch, Depends(get_search)]
+SearchDep = Annotated[CreatorSearch, Depends(get_search)]
 
 
 class TurnDeps:

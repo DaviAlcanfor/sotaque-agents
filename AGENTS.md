@@ -12,8 +12,8 @@ Dois serviços: `services/agent-api` (Pydantic AI + FastAPI) e `services/whatsap
 - Nunca use `Any` sem comentário explicando o motivo. Prefira `TypedDict`, `Protocol`, `Literal`.
 - Contratos HTTP são modelos Pydantic em `schemas/`. Não retorne `dict` cru em rotas.
 - Lógica pedagógica só no `agent-api`. O gateway apenas traduz formatos.
-- Prompts ficam em `agent_api/prompts/`, nunca inline nos handlers.
-- Toda chamada de LLM passa por `llm/factory.py` (`run_agent`). Não instancie modelos em outro lugar.
+- Cada agente é um YAML em `agent_api/prompts/` (instruções em template `{{variavel}}`, `model_settings`, `capabilities`, `metadata.role` e `metadata.version`). Nunca escreva prompt inline em Python.
+- Agentes só são criados em `llm/agents.py` via `load_agent` (`llm/factory.py`). Não instancie modelos em outro lugar.
 - Nomes de modelos vêm de `Settings`, nunca hardcoded.
 - Segredos só via variáveis de ambiente. Nunca logue tokens, chatIds completos ou áudio.
 
@@ -28,8 +28,8 @@ Dois serviços: `services/agent-api` (Pydantic AI + FastAPI) e `services/whatsap
 
 ## Ao criar uma feature
 1. Atualize `docs/features.md` com o comportamento esperado.
-2. Crie/ajuste o handler em `tutor/handlers/` e a rota em `tutor/dispatch.py`.
-3. Escreva teste com modelo falso (`FunctionModel`, veja `tests/conftest.py`) antes de testar com modelo real.
+2. Crie/ajuste o nó em `tutor/nodes/` (um `BaseNode` do pydantic-graph) e a rota em `Route` (`tutor/graph.py`).
+3. Escreva teste com modelo falso (`FunctionModel` + `agent.override`, veja `tests/conftest.py`) antes de testar com modelo real.
 4. Se mudar contrato HTTP, atualize os dois serviços no mesmo PR.
 
 ## Não faça

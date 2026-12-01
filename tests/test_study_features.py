@@ -7,19 +7,22 @@ from contextlib import closing
 from pathlib import Path
 
 import httpx
-import pytest
 import respx
+from pydantic_ai.messages import ModelResponse, TextPart
+from pydantic_ai.models.function import FunctionModel
 
 from agent_api.alphabet.curriculum import find_item
 from agent_api.db.repository import SqlLearnerRepository
 from agent_api.domain.exams import below_recommended, exams_for
 from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel
+from agent_api.domain.models import LearnerProfile
 from agent_api.domain.quiz import build_question
-from agent_api.search.web import SonarSearch
-from agent_api.tutor.handlers.exam import ExamFeedback, ExamTask
-from agent_api.tutor.handlers.memory import Mnemonic
-from agent_api.tutor.handlers.quiz import QUIZ_LENGTH
+from agent_api.llm.agents import creators_agent
+from agent_api.llm.factory import load_spec
+from agent_api.llm.outputs import ExamFeedback, ExamTask, Mnemonic
+from agent_api.search.web import SearchAnswer, WebCreatorSearch
+from agent_api.tutor.nodes.quiz import QUIZ_LENGTH
 from conftest import FakeSearch
 from test_conversations_api import _card, _onboarded, _say
 
@@ -126,7 +129,7 @@ async def test_third_lapse_adds_a_mnemonic_but_first_does_not(
     repo: SqlLearnerRepository,
     llm_script: dict,  # type: ignore[type-arg]
 ) -> None:
-    from agent_api.tutor.handlers.review import Verdict
+    from agent_api.llm.outputs import Verdict
 
     await _onboarded(repo, FR)
     await repo.add_cards([_card(FR, "f", "je suis allé", lapses=2), _card(FR, "g", "j'ai mangé")])
@@ -240,7 +243,7 @@ async def test_creators_command_passes_request_level_and_language_and_shows_sour
 
     assert "Canal Exemplo" in reply and "https://youtube.com/@x" in reply and "Confira" in reply
     question = search.questions[-1]
-    assert "French" in question and "A1" in question
+    assert question.startswith("fr:A1:")
     assert "valorant" in question and "tck10" in question
 
 
@@ -254,57 +257,61 @@ async def test_creators_refuses_answers_without_sources_and_survives_search_fail
     assert "sem fontes" not in str((await _say(client, "/criadores jogos"))["text"])
     assert "Não consegui confirmar" in str((await _say(client, "/criadores jogos"))["text"])
 
-    async def boom(system: str, question: str) -> SearchAnswer:
+    async def boom(learner: object, request: str) -> SearchAnswer:
         raise httpx.ConnectError("sem rede")
 
     search.ask = boom  # type: ignore[method-assign]
     assert "A busca falhou" in str((await _say(client, "/criadores jogos"))["text"])
 
 
-SONAR = "https://ai-gateway.vercel.sh/v1/chat/completions"
+def _creators_reply(text: str) -> FunctionModel:
+    """O 'modelo' do agente de criadores responde direto, sem chamar a busca."""
+    return FunctionModel(lambda _messages, _info: ModelResponse(parts=[TextPart(text)]))
+
+
+async def _search(text: str) -> SearchAnswer:
+    learner = LearnerProfile(user_id="u", language=FR)
+    with creators_agent.override(model=_creators_reply(text)):
+        async with httpx.AsyncClient() as http:
+            return await WebCreatorSearch(http).ask(learner, "valorant")
+
+
+def test_creators_agent_has_the_web_search_capability() -> None:
+    assert "WebSearch" in str(load_spec("creators").capabilities)
 
 
 @respx.mock
-async def test_sonar_search_reads_urls_from_text_citations_and_search_results() -> None:
-    route = respx.post(SONAR).respond(
-        json={
-            "choices": [{"message": {"content": " Canal A: https://a.example/1. "}}],
-            "citations": ["https://a.example/1", "javascript:alert(1)"],
-            "search_results": [{"url": "https://b.example/2"}],
-        }
-    )
+async def test_creator_search_reads_urls_from_the_answer() -> None:
     respx.get(url__regex=r"https://[ab]\.example/.*").respond(200)
-    async with httpx.AsyncClient() as http:
-        answer = await SonarSearch(http).ask("sys", "pergunta")
 
-    assert answer.text == "Canal A: https://a.example/1."
-    # sem duplicata, sem esquema estranho e sem o ponto final colado na URL
+    answer = await _search(" Canal A: https://a.example/1. Canal B: https://b.example/2 ")
+
+    assert answer.text == "Canal A: https://a.example/1. Canal B: https://b.example/2"
+    # sem duplicata e sem o ponto final colado na URL
     assert answer.sources == ["https://a.example/1", "https://b.example/2"]
-    body = route.calls.last.request.content.decode()
-    assert "perplexity/sonar" in body
-    assert "Bearer test-key" in route.calls.last.request.headers["authorization"]
 
 
 @respx.mock
-async def test_sonar_search_cuts_citation_marks_glued_to_urls() -> None:
-    text = "Wipr — https://www.twitch.tv/wipr[1] e Gotaga https://www.twitch.tv/gotaga[5]."
-    respx.post(SONAR).respond(json={"choices": [{"message": {"content": text}}]})
+async def test_creator_search_cuts_citation_marks_glued_to_urls() -> None:
     respx.get(url__regex=r"https://www\.twitch\.tv/.*").respond(200)
-    async with httpx.AsyncClient() as http:
-        answer = await SonarSearch(http).ask("sys", "pergunta")
+
+    answer = await _search(
+        "Wipr — https://www.twitch.tv/wipr[1] e Gotaga https://www.twitch.tv/gotaga[5]."
+    )
 
     assert answer.sources == ["https://www.twitch.tv/wipr", "https://www.twitch.tv/gotaga"]
 
 
 @respx.mock
-async def test_sonar_search_drops_dead_links_but_keeps_unreachable_ones() -> None:
-    text = "- Vivo: https://ok.example/a\n- Morto: https://gone.example/b\n- Bloqueado: https://slow.example/c"
-    respx.post(SONAR).respond(json={"choices": [{"message": {"content": text}}]})
+async def test_creator_search_drops_dead_links_but_keeps_unreachable_ones() -> None:
     respx.get("https://ok.example/a").respond(200)
     respx.get("https://gone.example/b").respond(404)
     respx.get("https://slow.example/c").mock(side_effect=httpx.ConnectTimeout("lento"))
-    async with httpx.AsyncClient() as http:
-        answer = await SonarSearch(http).ask("sys", "pergunta")
+
+    answer = await _search(
+        "- Vivo: https://ok.example/a\n- Morto: https://gone.example/b\n"
+        "- Bloqueado: https://slow.example/c"
+    )
 
     assert "gone.example" not in answer.text and "gone.example" not in " ".join(answer.sources)
     assert answer.sources == ["https://ok.example/a", "https://slow.example/c"]
@@ -360,13 +367,3 @@ async def test_help_and_unknown_commands_show_the_command_list(
         reply = str((await _say(client, text))["text"])
         assert "*Comandos*" in reply and "/criadores" in reply and "/prova" in reply
         assert "/sair" in reply
-
-
-@pytest.mark.parametrize("level", list(CefrLevel))
-def test_every_level_has_guidance_in_the_tutor_prompt(level: CefrLevel) -> None:
-    from agent_api.domain.levels import LEVEL_GUIDANCE
-    from agent_api.domain.models import LearnerProfile
-    from agent_api.prompts.tutor import build_tutor_prompt
-
-    learner = LearnerProfile(user_id="u", language=FR, level=level)
-    assert LEVEL_GUIDANCE[level] in build_tutor_prompt(learner, None)

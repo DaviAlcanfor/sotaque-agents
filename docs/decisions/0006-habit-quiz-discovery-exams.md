@@ -31,7 +31,7 @@ Base: Dunlosky et al. (2013), *Psychological Science in the Public Interest*: **
 
 ### 5. Descoberta de conteúdo (criadores, canais, streamers)
 - `/criadores <pedido livre>`, ex.: `/criadores valorant, o equivalente do tck10 no Brasil`.
-- Usa `perplexity/sonar` pelo AI Gateway (existe no catálogo; mesma chave). Só mostra o que veio com **fonte** (URL); sem fonte, o bot diz que não conseguiu confirmar. Sempre avisa para conferir os links.
+- Usava `perplexity/sonar` pelo AI Gateway; hoje usa a capability `WebSearch` do Pydantic AI (ver 0007). Só mostra o que veio com **fonte** (URL); sem fonte, o bot diz que não conseguiu confirmar. Sempre avisa para conferir os links.
 - Considera idioma ativo, nível e interesses. Só por comando; detectar a intenção em conversa livre geraria falso positivo durante a prática.
 
 ### 6. Níveis A1 a B2

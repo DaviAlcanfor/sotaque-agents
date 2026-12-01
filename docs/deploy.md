@@ -18,7 +18,7 @@ Sem um gateway publicado e `GATEWAY_URL` configurado no `agent-api`, não há mi
 | App sobe com `fastapi run` (entrypoint com layout `src/`) e foi **publicado** no FastAPI Cloud | `fastapi deploy` |
 | **LLMs reais pelo AI Gateway**: onboarding, correção estruturada (`claude-haiku-5.5`), conversa (`gpt-6-luna`) | Conversa de ponta a ponta contra o app publicado |
 | **Voz real**: TTS `openai/tts-1` devolve **OGG/Opus** (contêiner `OggS` + `OpusHead`, sem ffmpeg) e STT transcreve OGG | Ida e volta TTS → STT, e `/audio` no app publicado |
-| **Busca na web** (`perplexity/sonar`): `/criadores` devolve criadores com links | Chamada real; o gateway não devolve as fontes separadas, então o código pede as URLs no texto e descarta links que dão 404 |
+| **Busca na web** (antes `perplexity/sonar`; hoje capability `WebSearch` + DuckDuckGo, **ainda não validada com o modelo real**) | O agente pede as URLs no texto e o código descarta links que dão 404 |
 | Fluxo pela API HTTP: idioma, alfabeto com imagens, revisão, quiz, `/sair`, `/nivel`, `/lembretes`, `/prova`, `/anki`, progresso | 20 checks ponta a ponta com estado no Postgres |
 | Contrato gateway ↔ agent-api rodando os dois serviços | Gateway real + agent-api real + uma API da Meta falsa (histórico: validado com a Green API antes da migração) |
 

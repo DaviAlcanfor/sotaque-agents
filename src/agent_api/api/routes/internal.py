@@ -43,6 +43,7 @@ async def dispatch_missions(
         except (httpx.HTTPError, ValueError):
             logger.exception("mission dispatch failed")  # sem user_id no log
             failed += 1
+
     return DispatchResult(sent=sent, failed=failed)
 
 
@@ -53,12 +54,15 @@ async def _study_command(
     language = await repository.get_active_language(user_id)
     if language is None:
         return None
+
     due = await repository.count_due_cards(user_id, language, now)
     if due:
         return "/revisar", f"📚 Hora de estudar! Você tem {due} cartão(ões) para revisar:\n\n"
+
     learner = await repository.get_or_create(user_id, language)
     if has_alphabet_track(language) and learner.alphabet_learned < len(curriculum(language)):
         return "/alfabeto", "📚 Hora de estudar! Próxima lição do alfabeto:\n\n"
+
     return None  # nada a fazer: melhor não mandar mensagem
 
 
@@ -74,10 +78,12 @@ async def dispatch_reminders(
         prefs = await repository.get_prefs(user_id)
         if not reminder_due(now, prefs.reminder_hours, prefs.last_reminder_at):
             continue
+
         try:
             study = await _study_command(repository, user_id, now)
             if study is None:
                 continue
+
             command, intro = study
             reply = await run_turn(user_id, command, deps)
             await _send(http, user_id, reply.model_copy(update={"text": intro + reply.text}))
@@ -86,4 +92,5 @@ async def dispatch_reminders(
         except (httpx.HTTPError, ValueError):
             logger.exception("reminder dispatch failed")
             failed += 1
+
     return DispatchResult(sent=sent, failed=failed)

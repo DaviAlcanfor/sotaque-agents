@@ -12,7 +12,7 @@ dependencies = [
     "tzdata",
     "pillow>=13.0.0",
     "genanki>=0.13.1",
-    "pydantic-ai-slim[openai]>=2.77.0",
+    "pydantic-ai-slim[duckduckgo,openai,spec]>=2.77.0",
 ]
 
 [dependency-groups]

@@ -28,4 +28,5 @@ class GatewayTts:
             timeout=TTS_TIMEOUT_S,
         )
         response.raise_for_status()
+
         return str(response.json()["audio"])

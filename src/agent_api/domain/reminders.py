@@ -16,9 +16,11 @@ def parse_hours(text: str) -> list[int] | None:
     parts = [p for p in _HOURS_SEPARATORS.split(text.strip()) if p]
     if not parts or not all(p.isdigit() for p in parts):
         return None
+
     hours = sorted({int(p) for p in parts})
     if len(hours) > MAX_REMINDER_HOURS or any(not 0 <= h <= 23 for h in hours):
         return None
+
     return hours
 
 
@@ -27,7 +29,10 @@ def reminder_due(now: datetime, hours: list[int], last_sent: datetime | None) ->
     local_now = now.astimezone(LOCAL_TZ)
     if local_now.hour not in hours:
         return False
+
     if last_sent is None:
         return True
+
     local_last = last_sent.astimezone(LOCAL_TZ)
+
     return (local_last.date(), local_last.hour) != (local_now.date(), local_now.hour)

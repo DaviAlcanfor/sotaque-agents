@@ -11,6 +11,7 @@ def _switched(language: Language, *, first_time: bool) -> AgentReply:
         text = f"{spec.label}, ótima escolha! 🎉 Vamos começar: como posso te chamar?"
     else:
         text = f"Idioma ativo: {spec.label}. Pode mandar sua mensagem! (/idioma para trocar)"
+
     return AgentReply(text=text)
 
 
@@ -34,13 +35,17 @@ async def handle_language(
         chosen = resolve_language(argument) if argument else None
         if chosen is None:
             current = f"\n\nAtual: {LANGUAGES[active].label}" if active else ""
+
             return AgentReply(text=language_menu() + current)
+
         return await _activate(repository, user_id, chosen)
 
     if active is not None:
         return None
+
     # Primeiro contato: aceita o nome do idioma como resposta; senão mostra o menu.
     chosen = resolve_language(stripped)
     if chosen is None:
         return AgentReply(text="Oi! Eu sou o Sotaque 👋 " + language_menu())
+
     return await _activate(repository, user_id, chosen)

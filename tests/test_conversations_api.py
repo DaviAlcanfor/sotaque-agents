@@ -14,8 +14,7 @@ from agent_api.domain.models import (
     ReviewCard,
 )
 from agent_api.domain.streak import local_today
-from agent_api.tutor.handlers.onboarding import OnboardingStep
-from agent_api.tutor.handlers.review import Verdict
+from agent_api.llm.outputs import OnboardingStep, Verdict
 
 HEADERS = {"X-Internal-Key": "internal-test"}
 Script = dict[type[BaseModel], BaseModel]

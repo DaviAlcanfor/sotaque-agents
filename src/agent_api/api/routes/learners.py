@@ -26,12 +26,14 @@ async def _active_profile(repository: LearnerRepository, user_id: str) -> Learne
     language = await repository.get_active_language(user_id)
     if language is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no active language; use /idioma")
+
     return await repository.get_or_create(user_id, language)
 
 
 @router.get("/learners/{user_id}")
 async def get_learner(user_id: str, repository: RepositoryDep) -> LearnerProfileOut:
     learner = await _active_profile(repository, user_id)
+
     return LearnerProfileOut.model_validate(learner, from_attributes=True)
 
 
@@ -40,6 +42,7 @@ async def patch_preferences(
     user_id: str, body: PreferencesIn, repository: RepositoryDep
 ) -> PreferencesIn:
     await repository.set_voice_replies(user_id, body.voice_replies)
+
     return body
 
 
@@ -62,6 +65,7 @@ async def get_progress(user_id: str, repository: RepositoryDep) -> ProgressOut:
         if has_alphabet_track(language)
         else None
     )
+
     return ProgressOut(
         alphabet_progress=alphabet_progress,
         language_label=LANGUAGES[language].label,

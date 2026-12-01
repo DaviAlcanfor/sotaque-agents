@@ -23,6 +23,7 @@ class QuizQuestion:
 
     def render(self) -> str:
         lines = [f"{LETTERS[i]}) {option}" for i, option in enumerate(self.options)]
+
         return f"{self.prompt}\n\n" + "\n".join(lines)
 
 
@@ -30,6 +31,7 @@ def _alphabet_label(language: Language, symbol: str) -> str | None:
     item = find_item(language, symbol)
     if item is None:
         return None
+
     # Chinês: pinyin + significado (é a resposta que o aluno precisa saber); árabe: o nome.
     return f"{item.name} ({item.hint_pt})" if language is Language.ZH else item.name
 
@@ -53,6 +55,8 @@ def build_question(
     wrong = list(dict.fromkeys(w for w in wrong_pool if w))
     if correct is None or len(wrong) < OPTION_COUNT - 1:
         return None
+
     options = [correct, *rng.sample(wrong, OPTION_COUNT - 1)]
     rng.shuffle(options)
+
     return QuizQuestion(prompt, tuple(options), options.index(correct))

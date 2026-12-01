@@ -222,6 +222,7 @@ def lesson_caption(language: Language, item: AlphabetItem) -> str:
             f"Formas (da esquerda p/ direita): isolada · inicial · medial · final\n"
             f"Exemplo: {item.example}"
         )
+
     return (
         f"{item.symbol}  {item.name}\n"
         f"Significado: {item.hint_pt}\n"
@@ -235,6 +236,7 @@ _STRIP: Final = re.compile(r"[^a-z]")
 def _normalize(text: str) -> str:
     """Sem acento, tom, apóstrofo ou espaço: 'Hǎo', 'hao3' e 'HAO' viram 'hao'."""
     decomposed = unicodedata.normalize("NFD", text.lower())
+
     return _STRIP.sub("", "".join(c for c in decomposed if not unicodedata.combining(c)))
 
 
@@ -242,5 +244,7 @@ def check_answer(language: Language, symbol: str, answer: str) -> bool:
     item = find_item(language, symbol)
     if item is None:
         return False
+
     given = _normalize(answer)
+
     return bool(given) and given in {_normalize(a) for a in item.answers}

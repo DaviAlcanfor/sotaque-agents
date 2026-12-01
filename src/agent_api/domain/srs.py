@@ -20,6 +20,7 @@ def schedule_next(card: ReviewCard, *, correct: bool, now: datetime) -> ReviewCa
     """Acertou sobe uma caixa; errou volta para a primeira."""
     box = min(card.box + 1, LAST_BOX) if correct else FIRST_BOX
     lapses = card.lapses if correct else card.lapses + 1
+
     return card.model_copy(
         update={"box": box, "lapses": lapses, "due_at": now + BOX_INTERVALS[box]}
     )

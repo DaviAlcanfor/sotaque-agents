@@ -259,6 +259,7 @@ Guia completo em [docs/deploy.md](docs/deploy.md):
 - [ ] RAG com frases do Tatoeba e definições do Wiktionary (`pgvector`)
 - [ ] Avaliação de pronúncia
 - [ ] Novo gateway (Discord)
+- [ ] App mobile (plano em [docs/app-mobile.md](docs/app-mobile.md))
 
 ---
 
@@ -272,6 +273,7 @@ Guia completo em [docs/deploy.md](docs/deploy.md):
 | [CODE_STYLE.md](CODE_STYLE.md) | Padrões de código e tipagem |
 | [docs/features.md](docs/features.md) | Especificação de cada funcionalidade |
 | [docs/prompts.md](docs/prompts.md) | Catálogo e versões dos prompts |
+| [docs/app-mobile.md](docs/app-mobile.md) | Plano do app mobile (versão futura) |
 | [docs/memorization.md](docs/memorization.md) | Técnicas de memorização usadas (e as que ficaram de fora) |
 | [docs/decisions/](docs/decisions/) | ADRs (Green API [substituída], Pydantic AI, Meta, dois serviços, modelos, multi-idioma, alfabeto, hábito/quiz/provas) |
 
