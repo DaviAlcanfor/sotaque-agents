@@ -6,6 +6,7 @@ Tutor de idiomas para uso pessoal, entregue pelo WhatsApp (Cloud API oficial da 
 ## 2. Serviços
 | Serviço | Responsabilidade | Deploy |
 |---|---|---|
+| core-api | Núcleo do app: conta (allauth headless), catálogo, matrículas; depois estudo, progresso e cartões ([ADR 0009](docs/decisions/0009-core-api-django.md)) | Railway |
 | agent-api | Tutor (Pydantic AI), regras pedagógicas, STT/TTS, persistência | FastAPI Cloud |
 | whatsapp-gateway | Webhook da Meta, allowlist, dedup, formatação, envio | FastAPI Cloud |
 

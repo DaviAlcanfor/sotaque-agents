@@ -1,17 +1,20 @@
 # AGENTS.md
 
 ## Projeto
-Sotaque (Idioma em Contexto): tutor de idiomas (A1–B2) para brasileiros, via WhatsApp.
-Idiomas: francês, chinês, árabe e inglês; o idioma é dado do aluno (`domain/languages.py`),
+Sotaque (Idioma em Contexto): tutor de idiomas (A1–B2) para brasileiros, via WhatsApp e, em breve, app.
+Idiomas: inglês, francês, espanhol, italiano, chinês e árabe; o idioma é dado do aluno (`domain/languages.py`),
 nunca hardcoded em prompts ou nós. Prompts recebem o idioma pelo perfil (`learner.language`).
-Dois serviços: `services/agent-api` (Pydantic AI + FastAPI) e `services/whatsapp-gateway`
-(webhook da WhatsApp Cloud API da Meta). Leia ARCHITECTURE.md antes de qualquer mudança estrutural.
+Serviços: `services/core-api` (Django + Ninja + allauth: núcleo do app, ver ADR 0009),
+`services/agent-api` (Pydantic AI + FastAPI: tutoria), `services/whatsapp-gateway`
+(webhook da WhatsApp Cloud API da Meta) e `services/telegram-gateway`.
+Leia ARCHITECTURE.md antes de qualquer mudança estrutural.
 
 ## Regras obrigatórias
 - Python 3.12, tipagem completa. `mypy --strict` e `ruff check` precisam passar.
 - Nunca use `Any` sem comentário explicando o motivo. Prefira `TypedDict`, `Protocol`, `Literal`.
 - Contratos HTTP são modelos Pydantic em `schemas/`. Não retorne `dict` cru em rotas.
-- Lógica pedagógica só no `agent-api`. O gateway apenas traduz formatos.
+- Chamadas a modelos e lógica de tutoria só no `agent-api`; conta, conteúdo, progresso, cartões e próxima revisão do app no `core-api`. Os gateways apenas traduzem formatos.
+- `core-api`: cada app Django (`accounts`, `catalog`, `learning`) tem `models.py`, `admin.py`, `schemas.py` (Ninja) e `api.py` (router). A lógica fica no app que a usa; rotas registradas em `config/api.py`.
 - Cada agente é um YAML em `agent_api/prompts/` (instruções em template `{{variavel}}`, `model_settings`, `capabilities`, `metadata.role` e `metadata.version`). Nunca escreva prompt inline em Python.
 - Agentes só são criados em `llm/agents.py` via `load_agent` (`llm/factory.py`). Não instancie modelos em outro lugar.
 - Nomes de modelos vêm de `Settings`, nunca hardcoded.
@@ -24,6 +27,7 @@ Dois serviços: `services/agent-api` (Pydantic AI + FastAPI) e `services/whatsap
 - Tipos: `uv run mypy src`
 - Lint: `uv run ruff check . && uv run ruff format --check .`
 - Migrações (agent-api): `uv run alembic upgrade head`
+- core-api: `uv run python manage.py runserver` (com `DJANGO_DEBUG=1`), `uv run python manage.py migrate`, `uv run mypy .`; deploy no Railway (`railway.json`)
 - Deploy: `uv run fastapi deploy`
 
 ## Ao criar uma feature
