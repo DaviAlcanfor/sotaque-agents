@@ -4,9 +4,9 @@
 Sotaque (Idioma em Contexto): tutor de idiomas (A1–B2) para brasileiros, via WhatsApp e, em breve, app.
 Idiomas: inglês, francês, espanhol, italiano, chinês e árabe; o idioma é dado do aluno (`domain/languages.py`),
 nunca hardcoded em prompts ou nós. Prompts recebem o idioma pelo perfil (`learner.language`).
-Serviços: `services/core-api` (Django + Ninja + allauth: núcleo do app, ver ADR 0009),
-`services/agent-api` (Pydantic AI + FastAPI: tutoria), `services/whatsapp-gateway`
-(webhook da WhatsApp Cloud API da Meta) e `services/telegram-gateway`.
+Este repositório (`sotaque-agents`) é a tutoria (Pydantic AI + FastAPI). Os outros: `sotaque-core-api`
+(Django: núcleo do app, ver ADR 0009), `sotaque-channels` (gateways do WhatsApp e do Telegram),
+`sotaque-app` e `sotaque-design-system`.
 Leia ARCHITECTURE.md antes de qualquer mudança estrutural.
 
 ## Regras obrigatórias

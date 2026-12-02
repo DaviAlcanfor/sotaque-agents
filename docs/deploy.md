@@ -4,8 +4,8 @@
 
 **No ar:** https://sotaque-agent-api.fastapicloud.dev (app `sotaque-agent-api` no FastAPI Cloud, banco no Neon, branch `production`).
 **Gateways disponíveis:**
-- `services/telegram-gateway`: usa a Bot API oficial do Telegram (grátis, zero risco de ban, sem segundo chip). Permite testar direto do PC com `poll_local.py` ou publicar no FastAPI Cloud via webhook.
-- `services/whatsapp-gateway`: usa a WhatsApp Cloud API oficial da Meta (requer app na Meta for Developers e um número; o número de teste da Meta serve).
+- `sotaque-channels/telegram-gateway`: usa a Bot API oficial do Telegram (grátis, zero risco de ban, sem segundo chip). Permite testar direto do PC com `poll_local.py` ou publicar no FastAPI Cloud via webhook.
+- `sotaque-channels/whatsapp-gateway`: usa a WhatsApp Cloud API oficial da Meta (requer app na Meta for Developers e um número; o número de teste da Meta serve).
 
 Sem um gateway publicado e `GATEWAY_URL` configurado no `agent-api`, não há missão diária nem lembretes proativos.
 
@@ -49,7 +49,6 @@ Sem um gateway publicado e `GATEWAY_URL` configurado no `agent-api`, não há mi
 
 ### 2. Banco
 ```powershell
-cd services/agent-api
 $env:DATABASE_URL = "postgresql://...sslmode=require"
 uv run alembic upgrade head
 ```
@@ -63,14 +62,13 @@ uv run alembic upgrade head
 6. **Telegram (protótipo local sem deploy):**
    - Crie o bot no `@BotFather` (`/newbot`) e copie o token.
    - Pegue o seu `chat_id` numérico no `@userinfobot` (ou envie uma mensagem pro bot e veja em `https://api.telegram.org/bot<TOKEN>/getUpdates`).
-   - Crie `services/telegram-gateway/.env` com `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_IDS`, `AGENT_API_URL=https://sotaque-agent-api.fastapicloud.dev` e `INTERNAL_API_KEY`.
-   - Rode `cd services/telegram-gateway && uv sync && uv run python poll_local.py` e mande `/start` no Telegram.
+   - Crie `sotaque-channels/telegram-gateway/.env` com `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_IDS`, `AGENT_API_URL=https://sotaque-agent-api.fastapicloud.dev` e `INTERNAL_API_KEY`.
+   - Rode `cd sotaque-channels/telegram-gateway && uv sync && uv run python poll_local.py` e mande `/start` no Telegram.
 
 ### 4. Deploy no FastAPI Cloud
 Em cada serviço (o login abre o navegador; só você consegue fazer):
 
 ```powershell
-cd services/agent-api
 uv run fastapi cloud login
 uv run fastapi deploy          # o primeiro uso cria o app
 uv run fastapi cloud env set AI_GATEWAY_API_KEY "..." --secret
@@ -94,7 +92,7 @@ Logs: `uv run fastapi cloud logs`.
 
 Para publicar o **Telegram** em vez do WhatsApp:
 ```powershell
-cd services/telegram-gateway
+cd sotaque-channels/telegram-gateway
 uv run fastapi deploy
 uv run fastapi cloud env set TELEGRAM_BOT_TOKEN "..." --secret --no-redeploy
 uv run fastapi cloud env set TELEGRAM_WEBHOOK_SECRET "..." --secret --no-redeploy

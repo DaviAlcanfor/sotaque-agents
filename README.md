@@ -85,7 +85,7 @@ Cada idioma tem seu próprio parceiro, perfil, histórico de conversa, cartões 
 | 🇨🇳 Chinês (mandarim) | Lin | **Diferente** | Simplificado (HSK 1–2) + **pinyin** com tons |
 | 🇸🇦 Árabe (padrão moderno) | Layla | **Diferente** | Escrita árabe (Fusha) + **transliteração** |
 
-Adicionar um idioma novo exige apenas uma entrada em [`domain/languages.py`](services/agent-api/src/agent_api/domain/languages.py).
+Adicionar um idioma novo exige apenas uma entrada em [`domain/languages.py`](src/agent_api/domain/languages.py).
 
 ### 🔤 Trilha de alfabeto (chinês e árabe)
 
@@ -167,8 +167,7 @@ O núcleo pedagógico fica isolado no `agent-api`; cada canal de mensagem é ape
 ### 1. Subir o `agent-api`
 
 ```bash
-cd services/agent-api
-cp ../../.env.example .env      # preencha as variáveis do agent-api
+cp .env.example .env      # preencha as variáveis do agent-api
 uv sync
 uv run alembic upgrade head     # cria as tabelas
 uv run fastapi dev              # Swagger em http://127.0.0.1:8000/docs
@@ -181,7 +180,7 @@ uv run fastapi dev              # Swagger em http://127.0.0.1:8000/docs
 #### Opção A: Telegram (protótipo local rápido, sem risco de ban)
 
 ```bash
-cd services/telegram-gateway
+cd sotaque-channels/telegram-gateway
 # crie o .env com TELEGRAM_BOT_TOKEN, ALLOWED_CHAT_IDS, AGENT_API_URL e INTERNAL_API_KEY
 uv sync
 uv run python poll_local.py
@@ -190,7 +189,7 @@ uv run python poll_local.py
 #### Opção B: WhatsApp (Cloud API da Meta)
 
 ```bash
-cd services/whatsapp-gateway
+cd sotaque-channels/whatsapp-gateway
 # preencha as variáveis META_* no .env
 uv sync
 uv run fastapi dev --port 8001
@@ -212,7 +211,7 @@ Os nomes dos modelos também são configuráveis (`MODEL_CONVERSATION`, `MODEL_S
 
 ## 🧪 Testes e qualidade
 
-Em cada serviço (`services/agent-api`, `services/telegram-gateway` ou `services/whatsapp-gateway`):
+Aqui e em cada gateway do [`sotaque-channels`](https://github.com/DaviAlcanfor/sotaque-channels):
 
 ```bash
 uv run pytest                                      # testes sem rede (LLM falso)

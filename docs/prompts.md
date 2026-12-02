@@ -1,6 +1,6 @@
 # Catálogo de prompts
 
-Cada agente é um arquivo em `services/agent-api/src/agent_api/prompts/`, carregado por `llm/agents.py`.
+Cada agente é um arquivo em `src/agent_api/prompts/`, carregado por `llm/agents.py`.
 
 | Agente | Versão | Arquivo | Saída |
 |---|---|---|---|

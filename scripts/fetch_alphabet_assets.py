@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ASSETS = Path(__file__).parent.parent / "services/agent-api/src/agent_api/alphabet/assets"
+ASSETS = Path(__file__).parent.parent / "src/agent_api/alphabet/assets"
 FONT_URL = "https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoNaskhArabic/hinted/ttf/NotoNaskhArabic-Regular.ttf"
 OFL_URL = "https://raw.githubusercontent.com/notofonts/arabic/main/OFL.txt"
 STROKES_URL = "https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0.1/{char}.json"
