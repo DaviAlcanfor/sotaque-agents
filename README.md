@@ -80,7 +80,7 @@ Cada idioma tem seu próprio parceiro, perfil, histórico de conversa, cartões 
 |---|---|---|---|
 | 🇫🇷 Francês | Camille | Latino | Francês padrão com acentos corretos |
 | 🇪🇸 Espanhol | Lucía | Latino | Espanhol latino-americano; alerta de falsos amigos |
-| 🇮🇹 Italiano | Giulia | Latino | Italiano padrão; alerta de falsos amigos |
+| 🇮🇹 Italiano | Luca | Latino | Italiano padrão; alerta de falsos amigos |
 | 🇬🇧 Inglês | Sam | Latino | Inglês cotidiano |
 | 🇨🇳 Chinês (mandarim) | Lin | **Diferente** | Simplificado (HSK 1–2) + **pinyin** com tons |
 | 🇸🇦 Árabe (padrão moderno) | Layla | **Diferente** | Escrita árabe (Fusha) + **transliteração** |

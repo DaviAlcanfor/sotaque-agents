@@ -102,7 +102,7 @@ LANGUAGES: Final[dict[Language, LanguageSpec]] = {
         name_en="Italian",
         name_pt="Italiano",
         flag="🇮🇹",
-        tutor_name="Giulia",
+        tutor_name="Luca",
         stt_code="it",
         style_rule=(
             "Use standard Italian with correct accents and double consonants. Prefer informal "
@@ -110,7 +110,7 @@ LANGUAGES: Final[dict[Language, LanguageSpec]] = {
         ),
         dialogue_example=(
             "Learner: Mi piace giocare ai videogiochi.\n"
-            "Giulia: Che bello! A quale gioco giochi di più?"
+            "Luca: Che bello! A quale gioco giochi di più?"
         ),
         correction_example=(
             'Input: "Ieri io vado a scuola"\n'
