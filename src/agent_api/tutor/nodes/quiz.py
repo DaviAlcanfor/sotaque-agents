@@ -6,6 +6,7 @@ from typing import Final
 
 from pydantic_graph import End
 
+from agent_api.analytics import event
 from agent_api.domain.models import ReviewCard
 from agent_api.domain.pending import Pending, QuizState
 from agent_api.domain.quiz import LETTERS, QuizQuestion, build_question
@@ -78,6 +79,7 @@ class Quiz(TutorNode):
             if card is not None:
                 updated = schedule_next(card, correct=correct, now=ctx.deps.now)
                 await repo.update_card(updated)
+                ctx.deps.events.append(event(ctx.state.learner, "card_reviewed", correct=correct))
 
                 if not correct and needs_mnemonic(updated):
                     feedback += f"{await leech_tip(updated, state)}\n\n"

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from pydantic_graph import End
 
+from agent_api.analytics import event
 from agent_api.llm.agents import onboarding_agent
 from agent_api.llm.factory import to_model_messages
 from agent_api.tutor.state import Outcome, TutorContext, TutorNode
@@ -34,5 +35,7 @@ class Onboarding(TutorNode):
             }
         )
         await ctx.deps.repository.save_profile(updated)
+        if step.is_complete and not learner.onboarded:
+            ctx.deps.events.append(event(updated, "onboarding_done"))
 
         return End(Outcome(reply=step.reply_pt, pending=state.pending))

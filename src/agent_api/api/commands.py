@@ -8,6 +8,7 @@ from typing import Final
 import httpx
 from pydantic_ai.exceptions import AgentRunError
 
+from agent_api.analytics import event
 from agent_api.api.deps import TurnDeps
 from agent_api.domain.exams import EXAMS, below_recommended, exams_for
 from agent_api.domain.languages import LANGUAGES, Language
@@ -97,6 +98,11 @@ async def _level(learner: LearnerProfile, arg: str, deps: TurnDeps) -> AgentRepl
         return _text(f"Nível inválido. Use um destes: {options}.")
 
     await deps.repository.save_profile(learner.model_copy(update={"level": level}))
+    if list(CefrLevel).index(level) > list(CefrLevel).index(learner.level):
+        moved = learner.model_copy(update={"level": level})
+        deps.events.append(
+            event(moved, "level_up", **{"from": learner.level.value, "to": level.value})
+        )
 
     return _text(
         f"Pronto! Nível ajustado para *{level.value}*. As próximas conversas já vêm nesse nível."

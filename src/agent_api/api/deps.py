@@ -1,9 +1,10 @@
 import secrets
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import Depends, Header, HTTPException, Request, status
 
+from agent_api.analytics import Event
 from agent_api.audio.stt import GatewayWhisper, SpeechToText
 from agent_api.audio.tts import GatewayTts, TextToSpeech
 from agent_api.config import get_settings
@@ -55,6 +56,9 @@ class TurnDeps:
         self.repository = repository
         self.tts = tts
         self.search = search
+        # Preenchidos durante a rodada; a rota manda ao core-api depois de responder.
+        self.events: list[Event] = []
+        self.message_kind: Literal["text", "audio"] | None = None  # None: turno do sistema
 
 
 TurnDepsDep = Annotated[TurnDeps, Depends()]

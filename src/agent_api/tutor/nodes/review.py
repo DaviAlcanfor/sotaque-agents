@@ -7,6 +7,7 @@ from typing import Final
 from pydantic_graph import End
 
 from agent_api.alphabet.curriculum import check_answer
+from agent_api.analytics import event
 from agent_api.domain.models import ReviewCard
 from agent_api.domain.pending import Pending
 from agent_api.domain.srs import needs_mnemonic, schedule_next
@@ -73,6 +74,7 @@ class Review(TutorNode):
                 correct = await _is_correct(card, state)
                 updated = schedule_next(card, correct=correct, now=now)
                 await repo.update_card(updated)
+                ctx.deps.events.append(event(state.learner, "card_reviewed", correct=correct))
 
                 feedback = "✅ Correto!\n\n" if correct else f"❌ O certo era: {card.back}\n\n"
                 if not correct and needs_mnemonic(updated):

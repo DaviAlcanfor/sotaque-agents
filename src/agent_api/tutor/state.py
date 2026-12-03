@@ -5,6 +5,7 @@ from typing import Final, Literal
 from pydantic_ai.usage import RunUsage
 from pydantic_graph import BaseNode, GraphRunContext
 
+from agent_api.analytics import Event
 from agent_api.db.repository import LearnerRepository
 from agent_api.domain.models import CorrectionResult, LearnerProfile
 from agent_api.domain.pending import ChatLine, Pending
@@ -45,6 +46,7 @@ class TutorDeps:
 
     repository: LearnerRepository
     now: datetime
+    events: list[Event] = field(default_factory=list)  # eventos do BI desta rodada
 
 
 @dataclass(frozen=True, slots=True)

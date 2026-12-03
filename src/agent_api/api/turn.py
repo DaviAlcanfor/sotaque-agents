@@ -8,6 +8,7 @@ from pydantic_ai.usage import RunUsage
 
 from agent_api.alphabet.curriculum import find_item, lesson_caption
 from agent_api.alphabet.render import render_symbol
+from agent_api.analytics import event
 from agent_api.api.commands import handle_local_command
 from agent_api.api.deps import TurnDeps
 from agent_api.api.language import handle_language
@@ -55,10 +56,14 @@ async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
         state = await _initial_state(learner, text, deps)
         now = datetime.now(UTC)
 
+        if deps.message_kind is not None:
+            size = len(text) if deps.message_kind == "text" else 0
+            deps.events.append(event(learner, "message_sent", kind=deps.message_kind, chars=size))
+
         outcome = await tutor_graph.run(
             inputs=Route(),
             state=state,
-            deps=TutorDeps(repository=deps.repository, now=now),
+            deps=TutorDeps(repository=deps.repository, now=now, events=deps.events),
         )
 
         await _persist(state, outcome, deps)
@@ -103,6 +108,10 @@ async def _build_reply(
     # `correction` só existe no caminho de conversa: é nele que vale falar e contar missão.
     if correction is not None:
         await _count_mission(deps, state.learner, now)
+        deps.events.extend(
+            event(state.learner, "correction_shown", category=m.category)
+            for m in correction.mistakes
+        )
 
     speak = correction is not None and state.learner.voice_replies
     audio = await deps.tts.synthesize_ogg_b64(outcome.reply) if speak else None
@@ -138,6 +147,7 @@ async def _count_mission(deps: TurnDeps, learner: LearnerProfile, now: datetime)
     today = local_today(now)
     if not await deps.repository.complete_open_mission(learner.user_id, learner.language, today):
         return
+    deps.events.append(event(learner, "mission_completed"))
 
     fresh = await deps.repository.get_or_create(learner.user_id, learner.language)
     streak = next_streak(fresh.streak_days, fresh.last_mission_date, today)

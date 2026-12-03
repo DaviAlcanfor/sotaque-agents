@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     database_url: SecretStr  # postgresql://... (Neon/Supabase)
     internal_api_key: SecretStr  # compartilhada com o gateway
     gateway_url: str = ""  # base URL do whatsapp-gateway, usada pelo dispatch de missões
+    core_api_url: str = ""  # sotaque-core-api, recebe os eventos do BI; vazio = não manda
 
 
 @lru_cache
