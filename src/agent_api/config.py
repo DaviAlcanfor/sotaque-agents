@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     model_tts: str = "openai/tts-1"
     tts_voice: str = "alloy"
 
+    # Modo ao vivo: OpenAI Realtime direto (o AI Gateway só expõe realtime pelo SDK em TS).
+    openai_api_key: SecretStr | None = None  # sem chave, o modo ao vivo responde 503
+    model_realtime: str = "gpt-realtime-2.1"
+    model_realtime_transcribe: str = "gpt-4o-mini-transcribe"
+    realtime_voice: str = "marin"
+
     # Preço por 1M de tokens, só para estimar custo nos logs (US$).
     price_in_per_mtok: float = 0.10
     price_out_per_mtok: float = 0.50

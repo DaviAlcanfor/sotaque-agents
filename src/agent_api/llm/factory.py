@@ -13,6 +13,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.vercel import VercelProvider
+from pydantic_ai.template import TemplateStr
 
 from agent_api.config import get_settings
 from agent_api.domain.pending import ChatLine
@@ -44,6 +45,11 @@ def load_spec(name: str) -> AgentSpec:
 
 def prompt_version(name: str) -> str:
     return str((load_spec(name).metadata or {})["version"])
+
+
+def render_instructions(name: str, context: PromptContext) -> str:
+    """Instruções de um YAML já preenchidas, para quem não é agente do Pydantic AI (o ao vivo)."""
+    return TemplateStr(str(load_spec(name).instructions), deps_type=PromptContext).render(context)
 
 
 def load_agent[OutputT](name: str, output_type: type[OutputT]) -> Agent[PromptContext, OutputT]:

@@ -45,3 +45,21 @@ class TranscriptionIn(BaseModel):
 
 class TranscriptionOut(BaseModel):
     transcript: str
+
+
+class LiveContext(BaseModel):
+    """Pedido de chamada ao vivo, já autorizado pelo core-api."""
+
+    language: Language
+    level: CefrLevel = CefrLevel.A1
+    learner_name: str = Field(default="", max_length=80)
+    # Pseudônimo do aluno (nunca e-mail ou telefone), repassado à OpenAI contra abuso.
+    safety_id: str = Field(min_length=1, max_length=64)
+
+
+class LiveSession(BaseModel):
+    """Chave efêmera do OpenAI Realtime: o app abre o WebSocket em `url` com ela."""
+
+    client_secret: str
+    expires_at: int
+    url: str

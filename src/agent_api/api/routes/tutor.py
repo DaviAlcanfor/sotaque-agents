@@ -3,13 +3,21 @@ import binascii
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from agent_api.api.deps import SttDep, require_internal_key
+from agent_api.api.deps import HttpDep, SttDep, require_internal_key
+from agent_api.audio.realtime import RealtimeUnavailableError, create_live_session
 from agent_api.domain.models import LearnerProfile
 from agent_api.domain.pending import ChatLine
 from agent_api.llm.agents import correction_agent, tutor_agent
 from agent_api.llm.factory import to_model_messages
 from agent_api.prompts.context import prompt_context
-from agent_api.schemas.tutor import TranscriptionIn, TranscriptionOut, TurnContext, TurnProposal
+from agent_api.schemas.tutor import (
+    LiveContext,
+    LiveSession,
+    TranscriptionIn,
+    TranscriptionOut,
+    TurnContext,
+    TurnProposal,
+)
 
 router = APIRouter(tags=["tutor"], dependencies=[Depends(require_internal_key)])
 
@@ -51,3 +59,17 @@ async def post_transcription(body: TranscriptionIn, stt: SttDep) -> Transcriptio
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "no speech detected")
 
     return TranscriptionOut(transcript=transcript)
+
+
+@router.post("/tutor/live-sessions")
+async def post_live_session(body: LiveContext, http: HttpDep) -> LiveSession:
+    """Abre uma chamada ao vivo: devolve a chave efêmera do Realtime com o tutor configurado."""
+    learner = LearnerProfile(
+        user_id="app", language=body.language, level=body.level, display_name=body.learner_name
+    )
+    try:
+        return await create_live_session(
+            http, prompt_context(learner), body.language, body.safety_id
+        )
+    except RealtimeUnavailableError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "live mode unavailable") from exc

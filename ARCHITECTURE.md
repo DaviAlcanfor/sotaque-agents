@@ -22,6 +22,7 @@ Auth: header `X-Internal-Key` em todas as rotas, menos `/health`.
 | `GET /v1/learners/{user_id}/progress` | — | `ProgressOut` |
 | `POST /v1/tutor/turns` (core-api, sem estado) | `TurnContext` | `TurnProposal` |
 | `POST /v1/tutor/transcriptions` (core-api, sem estado) | `TranscriptionIn` | `TranscriptionOut` |
+| `POST /v1/tutor/live-sessions` (core-api, modo ao vivo) | `LiveContext` | `LiveSession` (chave efêmera do OpenAI Realtime) |
 | `POST /internal/missions/dispatch` (cron diário) | — | `DispatchResult` |
 | `POST /internal/reminders/dispatch` (cron de hora em hora) | — | `DispatchResult` |
 
