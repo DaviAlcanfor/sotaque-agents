@@ -13,6 +13,7 @@ dependencies = [
     "pillow>=13.0.0",
     "genanki>=0.13.1",
     "pydantic-ai-slim[duckduckgo,openai,spec]>=2.77.0",
+    "logfire[fastapi,httpx]>=6.1.0",
 ]
 
 [dependency-groups]
