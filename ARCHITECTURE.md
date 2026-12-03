@@ -21,6 +21,7 @@ Auth: header `X-Internal-Key` em todas as rotas, menos `/health`.
 | `PATCH /v1/learners/{user_id}/preferences` | `PreferencesIn` | `LearnerProfileOut` |
 | `GET /v1/learners/{user_id}/progress` | — | `ProgressOut` |
 | `POST /v1/tutor/turns` (core-api, sem estado) | `TurnContext` | `TurnProposal` |
+| `POST /v1/tutor/transcriptions` (core-api, sem estado) | `TranscriptionIn` | `TranscriptionOut` |
 | `POST /internal/missions/dispatch` (cron diário) | — | `DispatchResult` |
 | `POST /internal/reminders/dispatch` (cron de hora em hora) | — | `DispatchResult` |
 

@@ -1,12 +1,15 @@
-from fastapi import APIRouter, Depends
+import base64
+import binascii
 
-from agent_api.api.deps import require_internal_key
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from agent_api.api.deps import SttDep, require_internal_key
 from agent_api.domain.models import LearnerProfile
 from agent_api.domain.pending import ChatLine
 from agent_api.llm.agents import correction_agent, tutor_agent
 from agent_api.llm.factory import to_model_messages
 from agent_api.prompts.context import prompt_context
-from agent_api.schemas.tutor import TurnContext, TurnProposal
+from agent_api.schemas.tutor import TranscriptionIn, TranscriptionOut, TurnContext, TurnProposal
 
 router = APIRouter(tags=["tutor"], dependencies=[Depends(require_internal_key)])
 
@@ -33,3 +36,18 @@ async def post_turn(body: TurnContext) -> TurnProposal:
         corrections=correction.mistakes,
         natural_version=correction.natural_version,
     )
+
+
+@router.post("/tutor/transcriptions")
+async def post_transcription(body: TranscriptionIn, stt: SttDep) -> TranscriptionOut:
+    """Só transcreve; o core-api manda o texto para `/tutor/turns` em seguida."""
+    try:
+        audio = base64.b64decode(body.audio_b64, validate=True)
+    except binascii.Error as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid base64") from exc
+
+    transcript = await stt.transcribe(audio, body.filename, body.language)
+    if not transcript:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "no speech detected")
+
+    return TranscriptionOut(transcript=transcript)

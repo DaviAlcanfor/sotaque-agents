@@ -4,11 +4,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from agent_api.audio.stt import MAX_AUDIO_BYTES
 from agent_api.domain.languages import Language
 from agent_api.domain.levels import CefrLevel
 from agent_api.domain.models import Mistake
 
 HISTORY_LIMIT = 20  # o mesmo teto de HISTORY_WINDOW do chat
+# 10 MB de áudio em base64 (4 caracteres a cada 3 bytes).
+MAX_AUDIO_B64 = (MAX_AUDIO_BYTES + 2) // 3 * 4
 
 
 class HistoryLine(BaseModel):
@@ -30,3 +33,15 @@ class TurnProposal(BaseModel):
     reply: str
     corrections: list[Mistake] = Field(default_factory=list)
     natural_version: str | None = None
+
+
+class TranscriptionIn(BaseModel):
+    """Áudio do app, repassado pelo core-api (JSON com base64: sem multipart entre serviços)."""
+
+    language: Language
+    filename: str = Field(default="audio.m4a", max_length=100)
+    audio_b64: str = Field(min_length=1, max_length=MAX_AUDIO_B64)
+
+
+class TranscriptionOut(BaseModel):
+    transcript: str

@@ -1,7 +1,12 @@
+import base64
+
 import httpx
 from pydantic import BaseModel
 
+from agent_api.api import deps
+from agent_api.domain.languages import Language
 from agent_api.domain.models import CorrectionResult, Mistake
+from agent_api.main import app
 
 HEADERS = {"X-Internal-Key": "internal-test"}
 Script = dict[type[BaseModel], BaseModel]
@@ -48,3 +53,36 @@ async def test_turn_rejects_unknown_language(client: httpx.AsyncClient) -> None:
     )
 
     assert response.status_code == 422
+
+
+class _FakeStt:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.got: list[tuple[bytes, str, Language]] = []
+
+    async def transcribe(self, audio: bytes, filename: str, language: Language) -> str:
+        self.got.append((audio, filename, language))
+        return self.text
+
+
+async def _transcribe(client: httpx.AsyncClient, stt: _FakeStt, audio_b64: str) -> httpx.Response:
+    app.dependency_overrides[deps.get_stt] = lambda: stt
+    return await client.post(
+        "/v1/tutor/transcriptions",
+        headers=HEADERS,
+        json={"language": "fr", "filename": "a.m4a", "audio_b64": audio_b64},
+    )
+
+
+async def test_transcription_decodes_and_passes_the_language(client: httpx.AsyncClient) -> None:
+    stt = _FakeStt("Bonjour")
+
+    response = await _transcribe(client, stt, base64.b64encode(b"AUDIO").decode())
+
+    assert response.json() == {"transcript": "Bonjour"}
+    assert stt.got == [(b"AUDIO", "a.m4a", Language.FR)]
+
+
+async def test_silence_and_bad_base64_are_422(client: httpx.AsyncClient) -> None:
+    assert (await _transcribe(client, _FakeStt(""), "QUJD")).status_code == 422
+    assert (await _transcribe(client, _FakeStt("x"), "not base64!")).status_code == 422
