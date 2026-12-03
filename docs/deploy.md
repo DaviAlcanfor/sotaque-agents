@@ -2,7 +2,8 @@
 
 ## Estado atual
 
-**No ar:** https://sotaque-agent-api.fastapicloud.dev (app `sotaque-agent-api` no FastAPI Cloud, banco no Neon, branch `production`).
+**Hoje no ar:** https://sotaque-agent-api.fastapicloud.dev (FastAPI Cloud, banco no Neon, branch `production`).
+**Indo para o Railway** (decisão de 2026-12-03, junto com o core-api e os gateways em Go): um provedor só, com as variáveis compartilhadas do Railway no lugar de colar o mesmo segredo em vários painéis. O passo a passo novo está em "Deploy no Railway"; o do FastAPI Cloud fica até a troca.
 **Gateways disponíveis:**
 - `sotaque-channels/telegram-gateway`: usa a Bot API oficial do Telegram (grátis, zero risco de ban, sem segundo chip). Permite testar direto do PC com `poll_local.py` ou publicar no FastAPI Cloud via webhook.
 - `sotaque-channels/whatsapp-gateway`: usa a WhatsApp Cloud API oficial da Meta (requer app na Meta for Developers e um número; o número de teste da Meta serve).
@@ -65,7 +66,17 @@ uv run alembic upgrade head
    - Crie `sotaque-channels/telegram-gateway/.env` com `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_IDS`, `AGENT_API_URL=https://sotaque-agent-api.fastapicloud.dev` e `INTERNAL_API_KEY`.
    - Rode `cd sotaque-channels/telegram-gateway && uv sync && uv run python poll_local.py` e mande `/start` no Telegram.
 
-### 4. Deploy no FastAPI Cloud
+### 4. Deploy no Railway
+Um projeto `sotaque` com um serviço por repositório. Cada repositório tem o `railway.json` (build, pré-deploy, start e health check).
+
+1. **Variáveis compartilhadas** (Project Settings > Shared Variables), definidas uma vez e referenciadas nos serviços com `${{shared.NOME}}`: `INTERNAL_API_KEY` e `LOGFIRE_TOKEN` (chave do Logfire só com "Send telemetry").
+2. **agents** (este repositório): `AI_GATEWAY_API_KEY`, `DATABASE_URL` (Neon, conexão direta), `INTERNAL_API_KEY=${{shared.INTERNAL_API_KEY}}`, `LOGFIRE_TOKEN=${{shared.LOGFIRE_TOKEN}}`, `CORE_API_URL=https://${{core-api.RAILWAY_PUBLIC_DOMAIN}}` e `GATEWAY_URL` (o gateway que entrega missões e lembretes). O pré-deploy roda `alembic upgrade head`.
+3. **core-api:** ver o README do `sotaque-core-api`; de novo aqui: `AGENT_API_URL=https://${{agents.RAILWAY_PUBLIC_DOMAIN}}` e a mesma `INTERNAL_API_KEY`.
+4. **Gateways:** ver o `AGENTS.md` do `sotaque-channels`.
+
+Depois de ver o Railway respondendo em `/health`, troque `AGENT_API_URL` nos gateways e nos crons do GitHub e desligue o app do FastAPI Cloud.
+
+### 4b. Deploy no FastAPI Cloud (atual, até a troca)
 Em cada serviço (o login abre o navegador; só você consegue fazer):
 
 ```powershell
