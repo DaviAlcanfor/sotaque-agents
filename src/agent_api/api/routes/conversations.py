@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
 from agent_api.api.deps import RepositoryDep, SttDep, TurnDepsDep, require_internal_key
 from agent_api.api.turn import run_turn
-from agent_api.audio.stt import AudioTooLargeError
+from agent_api.audio.stt import MAX_AUDIO_BYTES, AudioTooLargeError
 from agent_api.domain.languages import language_menu
 from agent_api.schemas.conversation import AgentReply, MessageIn
 
@@ -22,8 +22,13 @@ async def post_audio(
     if language is None:  # sem idioma não dá para transcrever: pede para escolher primeiro
         return AgentReply(text=language_menu())
 
+    # Lê no máximo o limite + 1 byte: arquivo grande é recusado sem ir inteiro para a memória.
+    audio = await file.read(MAX_AUDIO_BYTES + 1)
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Áudio grande demais")
+
     try:
-        transcript = await stt.transcribe(await file.read(), file.filename or "audio.ogg", language)
+        transcript = await stt.transcribe(audio, file.filename or "audio.ogg", language)
     except AudioTooLargeError as exc:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, str(exc)) from exc
 

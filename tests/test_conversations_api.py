@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import pytest
 from pydantic import BaseModel
 
 from agent_api.db.repository import SqlLearnerRepository
@@ -220,3 +221,32 @@ async def test_progress_and_preferences(
     )
     assert patched.json() == {"voice_replies": True}
     assert (await repo.get_or_create("u1", FR)).voice_replies is True
+
+
+class _CountingStt:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def transcribe(self, audio: bytes, filename: str, language: Language) -> str:
+        self.calls += 1
+        return "Bonjour"
+
+
+async def test_oversized_audio_is_refused_before_transcription(
+    client: httpx.AsyncClient, repo: SqlLearnerRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent_api.api import deps
+    from agent_api.api.routes import conversations
+    from agent_api.main import app
+
+    await _onboarded(repo)
+    stt = _CountingStt()
+    app.dependency_overrides[deps.get_stt] = lambda: stt
+    monkeypatch.setattr(conversations, "MAX_AUDIO_BYTES", 10)
+
+    response = await client.post(
+        "/v1/conversations/u1/audio", headers=HEADERS, files={"file": ("a.ogg", b"x" * 50)}
+    )
+
+    assert response.status_code == 413
+    assert stt.calls == 0
