@@ -20,6 +20,7 @@ Auth: header `X-Internal-Key` em todas as rotas, menos `/health`.
 | `GET /v1/learners/{user_id}` | — | `LearnerProfileOut` |
 | `PATCH /v1/learners/{user_id}/preferences` | `PreferencesIn` | `LearnerProfileOut` |
 | `GET /v1/learners/{user_id}/progress` | — | `ProgressOut` |
+| `POST /v1/tutor/turns` (core-api, sem estado) | `TurnContext` | `TurnProposal` |
 | `POST /internal/missions/dispatch` (cron diário) | — | `DispatchResult` |
 | `POST /internal/reminders/dispatch` (cron de hora em hora) | — | `DispatchResult` |
 
@@ -27,7 +28,7 @@ Contrato whatsapp-gateway: `GET /webhooks/whatsapp` (handshake `hub.verify_token
 (assinatura `X-Hub-Signature-256`) e `POST /outbound` (`X-Internal-Key`, só para números da allowlist).
 Mensagem proativa fora da janela de 24h da Meta cai no template aprovado (`META_NUDGE_TEMPLATE`).
 
-O gateway mantém uma cópia dos modelos de resposta em `agent_client.py`. Mudou o contrato, mudam os dois.
+O gateway mantém uma cópia dos modelos de resposta em `agent_client.py`, e o core-api em `learning/tutor.py`. Mudou o contrato, mudam os dois.
 
 ## 4. Tutor
 `run_turn → tutor_graph: Route → Onboarding | Correct → Converse | Review | Quiz | Exam | Mission | Alphabet | Cancel`
