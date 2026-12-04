@@ -10,6 +10,7 @@ from agent_api.domain.levels import CefrLevel
 from agent_api.domain.models import Mistake
 
 HISTORY_LIMIT = 20  # o mesmo teto de HISTORY_WINDOW do chat
+CALL_LINES_LIMIT = 200  # o teto de falas por chamada do core-api
 # 10 MB de áudio em base64 (4 caracteres a cada 3 bytes).
 MAX_AUDIO_B64 = (MAX_AUDIO_BYTES + 2) // 3 * 4
 
@@ -33,6 +34,19 @@ class TurnProposal(BaseModel):
     reply: str
     corrections: list[Mistake] = Field(default_factory=list)
     natural_version: str | None = None
+
+
+class CallCorrectionIn(BaseModel):
+    """O que o aluno falou numa chamada ao vivo, já gravado pelo core-api."""
+
+    language: Language
+    level: CefrLevel = CefrLevel.A1
+    learner_name: str = Field(default="", max_length=80)
+    lines: list[str] = Field(min_length=1, max_length=CALL_LINES_LIMIT)
+
+
+class CallCorrectionOut(BaseModel):
+    corrections: list[Mistake] = Field(default_factory=list)
 
 
 class TranscriptionIn(BaseModel):

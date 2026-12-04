@@ -11,6 +11,8 @@ from agent_api.llm.agents import correction_agent, tutor_agent
 from agent_api.llm.factory import to_model_messages
 from agent_api.prompts.context import prompt_context
 from agent_api.schemas.tutor import (
+    CallCorrectionIn,
+    CallCorrectionOut,
     LiveContext,
     LiveSession,
     TranscriptionIn,
@@ -44,6 +46,19 @@ async def post_turn(body: TurnContext) -> TurnProposal:
         corrections=correction.mistakes,
         natural_version=correction.natural_version,
     )
+
+
+@router.post("/tutor/call-corrections")
+async def post_call_correction(body: CallCorrectionIn) -> CallCorrectionOut:
+    """Fim da chamada ao vivo: uma correção só, com as falas do aluno juntas. O corretor
+    devolve no máximo 3 erros, então saem os mais importantes da chamada."""
+    learner = LearnerProfile(
+        user_id="app", language=body.language, level=body.level, display_name=body.learner_name
+    )
+    said = "\n".join(line[:2000] for line in body.lines)
+    correction = (await correction_agent.run(said, deps=prompt_context(learner))).output
+
+    return CallCorrectionOut(corrections=correction.mistakes)
 
 
 @router.post("/tutor/transcriptions")
