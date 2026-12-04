@@ -41,7 +41,7 @@ _user_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
     """Uma mensagem do aluno: atalhos sem LLM primeiro, depois o grafo do tutor."""
     async with _user_locks[user_id]:
-        language_reply = await handle_language(user_id, text, deps.repository)
+        language_reply = await handle_language(user_id, text, deps.repository, deps.events)
         if language_reply is not None:
             return language_reply
 

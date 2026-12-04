@@ -18,6 +18,7 @@ from agent_api.domain.models import LearnerProfile
 logger = logging.getLogger("agent_api.analytics")
 
 EventType = Literal[
+    "signed_up",
     "onboarding_done",
     "message_sent",
     "correction_shown",

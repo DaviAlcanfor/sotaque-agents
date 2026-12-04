@@ -130,3 +130,14 @@ async def test_without_core_api_url_nothing_is_sent(
         await say(client, "u1", "Bonjour")
 
     assert not route.called
+
+
+async def test_first_language_choice_is_signed_up_once(
+    client: httpx.AsyncClient, core: respx.Route
+) -> None:
+    await say(client, "tg:42", "Oi")  # menu, sem idioma ainda
+    await say(client, "tg:42", "francês")
+    await say(client, "tg:42", "/idioma inglês")  # troca não é cadastro
+
+    signups = [e for e in sent(core) if e["event_type"] == "signed_up"]
+    assert [(e["channel"], e["language"]) for e in signups] == [("telegram", "fr")]
