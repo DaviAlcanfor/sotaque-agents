@@ -9,6 +9,7 @@ from pydantic_ai.usage import RunUsage
 from agent_api.alphabet.curriculum import find_item, lesson_caption
 from agent_api.alphabet.render import render_symbol
 from agent_api.analytics import event
+from agent_api.api.chat_link import connect, is_connect
 from agent_api.api.commands import handle_local_command
 from agent_api.api.deps import TurnDeps
 from agent_api.api.language import handle_language
@@ -41,6 +42,9 @@ _user_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 async def run_turn(user_id: str, text: str, deps: TurnDeps) -> AgentReply:
     """Uma mensagem do aluno: atalhos sem LLM primeiro, depois o grafo do tutor."""
     async with _user_locks[user_id]:
+        if is_connect(text):  # antes da escolha de idioma: um chat novo também pode ligar
+            return await connect(user_id, text, deps)
+
         language_reply = await handle_language(user_id, text, deps.repository, deps.events)
         if language_reply is not None:
             return language_reply

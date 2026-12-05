@@ -33,6 +33,7 @@ class LearnerRepository(Protocol):
     # perfil por idioma
     async def get_or_create(self, user_id: str, language: Language) -> LearnerProfile: ...
     async def save_profile(self, profile: LearnerProfile) -> None: ...
+    async def list_profiles(self, user_id: str) -> list[LearnerProfile]: ...
 
     # cartões de revisão
     async def add_cards(self, cards: Sequence[ReviewCard]) -> None: ...
@@ -197,6 +198,16 @@ class SqlLearnerRepository:
             await session.refresh(row)
 
             return _to_profile(row, user)
+
+    async def list_profiles(self, user_id: str) -> list[LearnerProfile]:
+        """Todos os idiomas do usuário (ligar a conta do app leva todos)."""
+        async with self._sessions() as session:
+            user = await session.get(UserRow, user_id)
+            if user is None:
+                return []
+            rows = await session.scalars(select(LearnerRow).where(LearnerRow.user_id == user_id))
+
+            return [_to_profile(row, user) for row in rows]
 
     async def save_profile(self, profile: LearnerProfile) -> None:
         async with self._sessions() as session:

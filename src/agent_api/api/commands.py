@@ -42,6 +42,7 @@ HELP: Final = (
     "/criadores · achar YouTubers e streamers no idioma\n"
     "/anki · exportar seus cartões para o Anki\n"
     "/voz on|off · respostas em áudio\n"
+    "/conectar · ligar ao app (o código está no Perfil do app)\n"
     "/sair · parar uma prática em andamento"
 )
 

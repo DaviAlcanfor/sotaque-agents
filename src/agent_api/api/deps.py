@@ -52,8 +52,11 @@ SearchDep = Annotated[CreatorSearch, Depends(get_search)]
 class TurnDeps:
     """Agrupa o que uma rodada de conversa precisa (mantém as rotas com poucos parâmetros)."""
 
-    def __init__(self, repository: RepositoryDep, tts: TtsDep, search: SearchDep) -> None:
+    def __init__(
+        self, repository: RepositoryDep, tts: TtsDep, search: SearchDep, http: HttpDep
+    ) -> None:
         self.repository = repository
+        self.http = http
         self.tts = tts
         self.search = search
         # Preenchidos durante a rodada; a rota manda ao core-api depois de responder.
