@@ -7,8 +7,9 @@ from agent_api.api.deps import HttpDep, SttDep, require_internal_key
 from agent_api.audio.realtime import RealtimeUnavailableError, create_live_session
 from agent_api.domain.models import LearnerProfile, Mission
 from agent_api.domain.pending import ChatLine
-from agent_api.llm.agents import correction_agent, mission_agent, tutor_agent
+from agent_api.llm.agents import correction_agent, mission_agent, mnemonic_agent, tutor_agent
 from agent_api.llm.factory import to_model_messages
+from agent_api.llm.outputs import Mnemonic
 from agent_api.prompts.context import prompt_context
 from agent_api.schemas.tutor import (
     CallCorrectionIn,
@@ -16,6 +17,7 @@ from agent_api.schemas.tutor import (
     LiveContext,
     LiveSession,
     MissionIn,
+    MnemonicIn,
     TranscriptionIn,
     TranscriptionOut,
     TurnContext,
@@ -114,3 +116,13 @@ async def post_mission(body: MissionIn) -> Mission:
         interests=body.interests,
     )
     return (await mission_agent.run(deps=prompt_context(learner))).output
+
+
+@router.post("/tutor/mnemonics")
+async def post_mnemonic(body: MnemonicIn) -> Mnemonic:
+    """Macete para um cartão teimoso do app, como o `leech_tip` do chat."""
+    learner = LearnerProfile(user_id="app", language=body.language, level=body.level)
+    context = prompt_context(learner).model_copy(
+        update={"card_front": body.card_front, "card_back": body.card_back}
+    )
+    return (await mnemonic_agent.run(deps=context)).output

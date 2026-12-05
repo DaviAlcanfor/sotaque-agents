@@ -83,6 +83,15 @@ class MissionIn(BaseModel):
     interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
 
 
+class MnemonicIn(BaseModel):
+    """Cartão que o aluno errou de novo (a cada 3 erros), já autorizado pelo core-api."""
+
+    language: Language
+    level: CefrLevel = CefrLevel.A1
+    card_front: str = Field(min_length=1, max_length=200)
+    card_back: str = Field(min_length=1, max_length=200)
+
+
 class LiveSession(BaseModel):
     """Chave efêmera do OpenAI Realtime: o app abre o WebSocket em `url` com ela."""
 
