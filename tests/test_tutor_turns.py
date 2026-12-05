@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from agent_api.api import deps
 from agent_api.domain.languages import Language
 from agent_api.domain.models import CorrectionResult, Mission, Mistake
-from agent_api.llm.outputs import Mnemonic
+from agent_api.llm.outputs import Mnemonic, Translation
 from agent_api.main import app
 
 HEADERS = {"X-Internal-Key": "internal-test"}
@@ -88,6 +88,21 @@ async def test_a_stubborn_card_gets_a_tip(client: httpx.AsyncClient, llm_script:
 
     assert response.status_code == 200
     assert "sushi" in response.json()["tip_pt"]
+
+
+async def test_a_caption_is_translated_on_request(
+    client: httpx.AsyncClient, llm_script: Script
+) -> None:
+    llm_script[Translation] = Translation(text_pt="Que legal! O que vocês compraram?")
+
+    response = await client.post(
+        "/v1/tutor/translations",
+        headers=HEADERS,
+        json={"language": "fr", "text": "Ah, sympa ! Qu'est-ce que vous avez acheté ?"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"text_pt": "Que legal! O que vocês compraram?"}
 
 
 async def test_turn_requires_internal_key(client: httpx.AsyncClient) -> None:

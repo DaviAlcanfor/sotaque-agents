@@ -22,7 +22,7 @@ def _context(language: Language, level: CefrLevel = CefrLevel.A1):  # type: igno
 
 
 def test_every_agent_is_loaded_from_its_yaml_with_a_role_and_version() -> None:
-    assert len(ALL_AGENTS) == 9
+    assert len(ALL_AGENTS) == 10
     for agent in ALL_AGENTS:
         assert agent.name is not None
         metadata = load_spec(agent.name).metadata or {}

@@ -35,3 +35,7 @@ class ExamFeedback(BaseModel):
     strengths_pt: list[str] = Field(default_factory=list, max_length=3)
     improvements_pt: list[str] = Field(default_factory=list, max_length=3)
     improved_version: str
+
+
+class Translation(BaseModel):
+    text_pt: str = Field(description="A fala traduzida para o português do Brasil")

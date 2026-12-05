@@ -92,6 +92,13 @@ class MnemonicIn(BaseModel):
     card_back: str = Field(min_length=1, max_length=200)
 
 
+class TranslationIn(BaseModel):
+    """Uma fala do tutor (legenda do modo ao vivo) para traduzir, a pedido do aluno."""
+
+    language: Language
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class LiveSession(BaseModel):
     """Chave efêmera do OpenAI Realtime: o app abre o WebSocket em `url` com ela."""
 

@@ -7,9 +7,15 @@ from agent_api.api.deps import HttpDep, SttDep, require_internal_key
 from agent_api.audio.realtime import RealtimeUnavailableError, create_live_session
 from agent_api.domain.models import LearnerProfile, Mission
 from agent_api.domain.pending import ChatLine
-from agent_api.llm.agents import correction_agent, mission_agent, mnemonic_agent, tutor_agent
+from agent_api.llm.agents import (
+    correction_agent,
+    mission_agent,
+    mnemonic_agent,
+    translation_agent,
+    tutor_agent,
+)
 from agent_api.llm.factory import to_model_messages
-from agent_api.llm.outputs import Mnemonic
+from agent_api.llm.outputs import Mnemonic, Translation
 from agent_api.prompts.context import prompt_context
 from agent_api.schemas.tutor import (
     CallCorrectionIn,
@@ -20,6 +26,7 @@ from agent_api.schemas.tutor import (
     MnemonicIn,
     TranscriptionIn,
     TranscriptionOut,
+    TranslationIn,
     TurnContext,
     TurnProposal,
 )
@@ -126,3 +133,10 @@ async def post_mnemonic(body: MnemonicIn) -> Mnemonic:
         update={"card_front": body.card_front, "card_back": body.card_back}
     )
     return (await mnemonic_agent.run(deps=context)).output
+
+
+@router.post("/tutor/translations")
+async def post_translation(body: TranslationIn) -> Translation:
+    """Tradução de uma legenda do tutor, quando o aluno toca nela (não traduz tudo: custo)."""
+    learner = LearnerProfile(user_id="app", language=body.language)
+    return (await translation_agent.run(body.text, deps=prompt_context(learner))).output
