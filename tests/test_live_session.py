@@ -65,3 +65,27 @@ async def test_live_session_when_openai_fails_is_503(
     response = await client.post("/v1/tutor/live-sessions", headers=HEADERS, json=BODY)
 
     assert response.status_code == 503
+
+
+@respx.mock
+async def test_live_session_brings_the_learner_interests(
+    client: httpx.AsyncClient, openai_key: None
+) -> None:
+    route = respx.post(CLIENT_SECRETS_URL).respond(
+        json={"value": "ek_1", "expires_at": 1767000000, "session": {}}
+    )
+
+    await client.post(
+        "/v1/tutor/live-sessions", headers=HEADERS, json={**BODY, "interests": ["music", "travel"]}
+    )
+
+    instructions = json.loads(route.calls.last.request.content)["session"]["instructions"]
+    assert "music, travel" in instructions
+
+
+async def test_unknown_interest_is_refused(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        "/v1/tutor/live-sessions", headers=HEADERS, json={**BODY, "interests": ["cooking"]}
+    )
+
+    assert response.status_code == 422

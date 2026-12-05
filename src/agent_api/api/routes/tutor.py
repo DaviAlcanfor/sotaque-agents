@@ -29,7 +29,11 @@ async def post_turn(body: TurnContext) -> TurnProposal:
     """Corrige a fala e continua a conversa, como `Correct` → `Converse`, sem banco: quem
     guarda o histórico e os cartões é o core-api."""
     learner = LearnerProfile(
-        user_id="app", language=body.language, level=body.level, display_name=body.learner_name
+        user_id="app",
+        language=body.language,
+        level=body.level,
+        display_name=body.learner_name,
+        interests=body.interests,
     )
     context = prompt_context(learner)
 
@@ -53,7 +57,11 @@ async def post_call_correction(body: CallCorrectionIn) -> CallCorrectionOut:
     """Fim da chamada ao vivo: uma correção só, com as falas do aluno juntas. O corretor
     devolve no máximo 3 erros, então saem os mais importantes da chamada."""
     learner = LearnerProfile(
-        user_id="app", language=body.language, level=body.level, display_name=body.learner_name
+        user_id="app",
+        language=body.language,
+        level=body.level,
+        display_name=body.learner_name,
+        interests=body.interests,
     )
     said = "\n".join(line[:2000] for line in body.lines)
     correction = (await correction_agent.run(said, deps=prompt_context(learner))).output
@@ -80,7 +88,11 @@ async def post_transcription(body: TranscriptionIn, stt: SttDep) -> Transcriptio
 async def post_live_session(body: LiveContext, http: HttpDep) -> LiveSession:
     """Abre uma chamada ao vivo: devolve a chave efêmera do Realtime com o tutor configurado."""
     learner = LearnerProfile(
-        user_id="app", language=body.language, level=body.level, display_name=body.learner_name
+        user_id="app",
+        language=body.language,
+        level=body.level,
+        display_name=body.learner_name,
+        interests=body.interests,
     )
     try:
         return await create_live_session(

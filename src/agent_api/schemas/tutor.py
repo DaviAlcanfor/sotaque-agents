@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from agent_api.audio.stt import MAX_AUDIO_BYTES
 from agent_api.domain.languages import Language
-from agent_api.domain.levels import CefrLevel
+from agent_api.domain.levels import CefrLevel, Interest
 from agent_api.domain.models import Mistake
 
 HISTORY_LIMIT = 20  # o mesmo teto de HISTORY_WINDOW do chat
@@ -26,6 +26,7 @@ class TurnContext(BaseModel):
     language: Language
     level: CefrLevel = CefrLevel.A1
     learner_name: str = Field(default="", max_length=80)
+    interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
     history: list[HistoryLine] = Field(default_factory=list, max_length=HISTORY_LIMIT)
     text: str = Field(min_length=1, max_length=2000)
 
@@ -42,6 +43,7 @@ class CallCorrectionIn(BaseModel):
     language: Language
     level: CefrLevel = CefrLevel.A1
     learner_name: str = Field(default="", max_length=80)
+    interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
     lines: list[str] = Field(min_length=1, max_length=CALL_LINES_LIMIT)
 
 
@@ -67,6 +69,7 @@ class LiveContext(BaseModel):
     language: Language
     level: CefrLevel = CefrLevel.A1
     learner_name: str = Field(default="", max_length=80)
+    interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
     # Pseudônimo do aluno (nunca e-mail ou telefone), repassado à OpenAI contra abuso.
     safety_id: str = Field(min_length=1, max_length=64)
 
