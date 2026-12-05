@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from agent_api.api import deps
 from agent_api.domain.languages import Language
-from agent_api.domain.models import CorrectionResult, Mistake
+from agent_api.domain.models import CorrectionResult, Mission, Mistake
 from agent_api.main import app
 
 HEADERS = {"X-Internal-Key": "internal-test"}
@@ -54,6 +54,26 @@ async def test_a_live_call_is_corrected_in_one_go(
 
     assert response.status_code == 200
     assert [c["corrected"] for c in response.json()["corrections"]] == ["je suis allé"]
+
+
+async def test_the_app_gets_a_mission_of_the_day(
+    client: httpx.AsyncClient, llm_script: Script
+) -> None:
+    llm_script[Mission] = Mission(
+        title="No café",
+        task="Commande un café.",
+        hint_pt="Use je voudrais.",
+        target_words=["un café"],
+    )
+
+    response = await client.post(
+        "/v1/tutor/missions",
+        headers=HEADERS,
+        json={"language": "fr", "level": "A1", "interests": ["travel"]},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "No café"
 
 
 async def test_turn_requires_internal_key(client: httpx.AsyncClient) -> None:

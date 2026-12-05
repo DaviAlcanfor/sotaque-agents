@@ -74,6 +74,15 @@ class LiveContext(BaseModel):
     safety_id: str = Field(min_length=1, max_length=64)
 
 
+class MissionIn(BaseModel):
+    """Pedido da missão do dia, já autorizado pelo core-api (que guarda uma por dia)."""
+
+    language: Language
+    level: CefrLevel = CefrLevel.A1
+    learner_name: str = Field(default="", max_length=80)
+    interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
+
+
 class LiveSession(BaseModel):
     """Chave efêmera do OpenAI Realtime: o app abre o WebSocket em `url` com ela."""
 

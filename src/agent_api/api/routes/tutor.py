@@ -5,9 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from agent_api.api.deps import HttpDep, SttDep, require_internal_key
 from agent_api.audio.realtime import RealtimeUnavailableError, create_live_session
-from agent_api.domain.models import LearnerProfile
+from agent_api.domain.models import LearnerProfile, Mission
 from agent_api.domain.pending import ChatLine
-from agent_api.llm.agents import correction_agent, tutor_agent
+from agent_api.llm.agents import correction_agent, mission_agent, tutor_agent
 from agent_api.llm.factory import to_model_messages
 from agent_api.prompts.context import prompt_context
 from agent_api.schemas.tutor import (
@@ -15,6 +15,7 @@ from agent_api.schemas.tutor import (
     CallCorrectionOut,
     LiveContext,
     LiveSession,
+    MissionIn,
     TranscriptionIn,
     TranscriptionOut,
     TurnContext,
@@ -100,3 +101,16 @@ async def post_live_session(body: LiveContext, http: HttpDep) -> LiveSession:
         )
     except RealtimeUnavailableError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "live mode unavailable") from exc
+
+
+@router.post("/tutor/missions")
+async def post_mission(body: MissionIn) -> Mission:
+    """Missão do dia para o app, sem banco: o core-api guarda uma por dia e idioma."""
+    learner = LearnerProfile(
+        user_id="app",
+        language=body.language,
+        level=body.level,
+        display_name=body.learner_name,
+        interests=body.interests,
+    )
+    return (await mission_agent.run(deps=prompt_context(learner))).output
