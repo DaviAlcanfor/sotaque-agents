@@ -1,6 +1,6 @@
 """Contrato do turno sem estado, usado pelo core-api (app). O agent-api não grava nada aqui."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -15,6 +15,13 @@ CALL_LINES_LIMIT = 200  # o teto de falas por chamada do core-api
 MAX_AUDIO_B64 = (MAX_AUDIO_BYTES + 2) // 3 * 4
 
 
+# O que o aluno gosta dentro de cada interesse ("games": ["Elden Ring"]), em texto livre e curto.
+InterestDetails = dict[
+    Interest,
+    Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=10)],
+]
+
+
 class HistoryLine(BaseModel):
     role: Literal["user", "assistant"]
     text: str = Field(max_length=2000)
@@ -27,6 +34,7 @@ class TurnContext(BaseModel):
     level: CefrLevel = CefrLevel.A1
     learner_name: str = Field(default="", max_length=80)
     interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
+    interest_details: InterestDetails = Field(default_factory=dict)
     history: list[HistoryLine] = Field(default_factory=list, max_length=HISTORY_LIMIT)
     text: str = Field(min_length=1, max_length=2000)
 
@@ -44,6 +52,7 @@ class CallCorrectionIn(BaseModel):
     level: CefrLevel = CefrLevel.A1
     learner_name: str = Field(default="", max_length=80)
     interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
+    interest_details: InterestDetails = Field(default_factory=dict)
     lines: list[str] = Field(min_length=1, max_length=CALL_LINES_LIMIT)
 
 
@@ -70,6 +79,7 @@ class LiveContext(BaseModel):
     level: CefrLevel = CefrLevel.A1
     learner_name: str = Field(default="", max_length=80)
     interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
+    interest_details: InterestDetails = Field(default_factory=dict)
     # Pseudônimo do aluno (nunca e-mail ou telefone), repassado à OpenAI contra abuso.
     safety_id: str = Field(min_length=1, max_length=64)
 
@@ -81,6 +91,7 @@ class MissionIn(BaseModel):
     level: CefrLevel = CefrLevel.A1
     learner_name: str = Field(default="", max_length=80)
     interests: list[Interest] = Field(default_factory=list, max_length=len(Interest))
+    interest_details: InterestDetails = Field(default_factory=dict)
 
 
 class MnemonicIn(BaseModel):
