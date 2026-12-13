@@ -20,6 +20,7 @@ class LearnerProfile(BaseModel):
     display_name: str = ""
     level: CefrLevel = CefrLevel.A1
     interests: list[Interest] = Field(default_factory=list)
+    interest_details: dict[Interest, list[str]] = Field(default_factory=dict)
     onboarded: bool = False
     voice_replies: bool = False  # preferência do usuário (vale para todos os idiomas)
     streak_days: int = 0

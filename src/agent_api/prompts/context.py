@@ -46,6 +46,12 @@ class PromptContext(BaseModel):
     card_back: str = ""
 
 
+def _interest(learner: LearnerProfile, interest: Interest) -> str:
+    """ "games" ou, quando o aluno disse quais, "games (Elden Ring, Minecraft)"."""
+    details = ", ".join(learner.interest_details.get(interest, []))
+    return f"{interest.value} ({details})" if details else interest.value
+
+
 def prompt_context(learner: LearnerProfile) -> PromptContext:
     """Contexto base do aluno; cada passo completa o que precisa com `model_copy(update=...)`."""
     spec = LANGUAGES[learner.language]
@@ -61,6 +67,6 @@ def prompt_context(learner: LearnerProfile) -> PromptContext:
         learner_name=learner.display_name,
         level=learner.level.value,
         level_guidance=LEVEL_GUIDANCE[learner.level],
-        interests=", ".join(interest.value for interest in learner.interests),
+        interests=", ".join(map(lambda i: _interest(learner, i), learner.interests)),
         valid_interests=", ".join(interest.value for interest in Interest),
     )

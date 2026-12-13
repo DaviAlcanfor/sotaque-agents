@@ -44,6 +44,7 @@ async def post_turn(body: TurnContext) -> TurnProposal:
         level=body.level,
         display_name=body.learner_name,
         interests=body.interests,
+        interest_details=body.interest_details,
     )
     context = prompt_context(learner)
 
@@ -72,6 +73,7 @@ async def post_call_correction(body: CallCorrectionIn) -> CallCorrectionOut:
         level=body.level,
         display_name=body.learner_name,
         interests=body.interests,
+        interest_details=body.interest_details,
     )
     said = "\n".join(line[:2000] for line in body.lines)
     correction = (await correction_agent.run(said, deps=prompt_context(learner))).output
@@ -103,6 +105,7 @@ async def post_live_session(body: LiveContext, http: HttpDep) -> LiveSession:
         level=body.level,
         display_name=body.learner_name,
         interests=body.interests,
+        interest_details=body.interest_details,
     )
     try:
         return await create_live_session(
@@ -121,6 +124,7 @@ async def post_mission(body: MissionIn) -> Mission:
         level=body.level,
         display_name=body.learner_name,
         interests=body.interests,
+        interest_details=body.interest_details,
     )
     return (await mission_agent.run(deps=prompt_context(learner))).output
 

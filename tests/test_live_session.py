@@ -85,7 +85,7 @@ async def test_live_session_brings_the_learner_interests(
 
 async def test_unknown_interest_is_refused(client: httpx.AsyncClient) -> None:
     response = await client.post(
-        "/v1/tutor/live-sessions", headers=HEADERS, json={**BODY, "interests": ["cooking"]}
+        "/v1/tutor/live-sessions", headers=HEADERS, json={**BODY, "interests": ["astrologia"]}
     )
 
     assert response.status_code == 422
