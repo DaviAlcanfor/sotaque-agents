@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Final
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AI_GATEWAY_DEFAULT_URL: Final = "https://ai-gateway.vercel.sh/v1"
@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     internal_api_key: SecretStr  # compartilhada com o gateway
     gateway_url: str = ""  # base URL do whatsapp-gateway, usada pelo dispatch de missões
     core_api_url: str = ""  # sotaque-core-api, recebe os eventos do BI; vazio = não manda
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def strip_whitespace(cls, value: object) -> object:
+        """Variável colada no painel costuma vir com quebra de linha, que quebra o header HTTP."""
+        return value.strip() if isinstance(value, str) else value
 
 
 @lru_cache
